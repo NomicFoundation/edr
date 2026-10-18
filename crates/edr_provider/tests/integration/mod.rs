@@ -29,6 +29,7 @@ mod eth_request_serialization;
 mod event_loop;
 mod fork_blob_schedule;
 mod hardhat_request_serialization;
+mod hardhat_state_dump;
 mod interval_mining;
 mod issues;
 mod rip7212;

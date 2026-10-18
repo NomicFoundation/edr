@@ -64,6 +64,7 @@ members = [
     "crates/solidity/collector/eip712",
     "crates/solidity/parser/slang",
     "crates/state/api",
+    "crates/state/dump",
     "crates/state/fork",
     "crates/state/persistent_trie",
     "crates/state/remote",
@@ -200,6 +201,7 @@ edr_solidity_collector_eip712 = { path = "crates/solidity/collector/eip712" }
 edr_solidity_parser_slang = { path = "crates/solidity/parser/slang" }
 edr_solidity_tests = { path = "crates/edr_solidity_tests" }
 edr_state_api = { path = "crates/state/api" }
+edr_state_dump = { path = "crates/state/dump" }
 edr_state_fork = { path = "crates/state/fork" }
 edr_state_persistent_trie = { path = "crates/state/persistent_trie" }
 edr_state_remote = { path = "crates/state/remote" }
