@@ -512,7 +512,7 @@ type                 {}
                     ",
                     tx.hash.pretty(),
                     tx.ty(),
-                    tx.inner.fields.pretty(),
+                    tx.inner.fields().pretty(),
                 )
             }
         }
