@@ -17,10 +17,10 @@ use edr_chain_spec_evm::{result::ExecutionResult, DatabaseComponentError, Transa
 use edr_evm::ExecutionResultAndStateWithMetadata;
 use edr_primitives::B256;
 
+pub(crate) use self::observer::EvmObserver;
 pub use self::{
-    call_override::{CallOverrideResult, Mocker, SyncCallOverride},
-    console_log::ConsoleLogCollector,
-    observer::{EvmObservedData, EvmObserver, EvmObserverCollectionError, EvmObserverConfig},
+    call_override::{CallOverrideResult, SyncCallOverride},
+    observer::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig},
 };
 
 /// A Geth debug tracer request, as used by `debug_trace*`.

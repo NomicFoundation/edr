@@ -19,8 +19,8 @@ pub trait ObservableChainSpec: ChainSpec + ProtocolHardforkChainSpec {
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]
     fn dry_run_debug_traced<
         BlockT: BlockEnvTrait,
-        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync> + Clone,
-        StateT: State<Error: 'static + std::error::Error + Send + Sync> + Clone,
+        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
+        StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
         blockchain: BlockchainT,
         state: StateT,
@@ -36,7 +36,7 @@ pub trait ObservableChainSpec: ChainSpec + ProtocolHardforkChainSpec {
     >;
 
     /// Runs a transaction without committing the state, observing it.
-    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    #[allow(clippy::type_complexity)]
     fn dry_run_observed<
         BlockT: BlockEnvTrait,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,

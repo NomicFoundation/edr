@@ -33,11 +33,11 @@ pub enum MineOrdering {
 pub type MineBlockErrorForChainSpec<
     BlockchainErrorT,
     ChainSpecT,
-    CollectInspectorDataErrorT,
+    ObservedDataCollectionErrorT,
     StateErrorT,
 > = MineBlockError<
     BlockchainErrorT,
-    CollectInspectorDataErrorT,
+    ObservedDataCollectionErrorT,
     <ChainSpecT as ProtocolHardforkChainSpec>::ProtocolHardfork,
     StateErrorT,
     <<ChainSpecT as ChainSpec>::SignedTransaction as TransactionValidation>::ValidationError,
@@ -47,7 +47,7 @@ pub type MineBlockErrorForChainSpec<
 #[derive(Debug, thiserror::Error)]
 pub enum MineBlockError<
     BlockchainErrorT,
-    CollectInspectorDataErrorT,
+    ObservedDataCollectionErrorT,
     HardforkT,
     StateErrorT,
     TransactionValidationErrorT,
@@ -76,13 +76,13 @@ pub enum MineBlockError<
     /// A blockchain error
     #[error(transparent)]
     Blockchain(BlockchainErrorT),
-    /// An error that occurred while collecting inspector data.
-    #[error(transparent)]
-    CollectInspectorDataError(CollectInspectorDataErrorT),
     /// The block is expected to have a prevrandao, as the executor's config is
     /// on a post-merge hardfork.
     #[error("Post-merge transaction is missing prevrandao")]
     MissingPrevrandao,
+    /// An error that occurred while collecting the observed data.
+    #[error(transparent)]
+    ObservedDataCollection(ObservedDataCollectionErrorT),
 }
 
 /// Helper type for a chain-specific [`MineBlockResultWithMetadata`].
@@ -269,7 +269,7 @@ where
                         pending_transactions.remove_caller(&caller);
                     }
                     BlockTransactionError::ObservedDataCollection(error) => {
-                        return Err(MineBlockError::CollectInspectorDataError(error));
+                        return Err(MineBlockError::ObservedDataCollection(error));
                     }
                     remainder => return Err(MineBlockError::BlockTransaction(remainder)),
                 }

@@ -62,8 +62,8 @@ pub fn dry_run_observed<
 pub fn dry_run_debug_traced<
     ChainSpecT: EvmChainSpec<SignedTransaction: Clone>,
     BlockT: BlockEnvTrait,
-    BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync> + Clone,
-    StateT: State<Error: 'static + std::error::Error + Send + Sync> + Clone,
+    BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
+    StateT: State<Error: 'static + std::error::Error + Send + Sync>,
 >(
     blockchain: BlockchainT,
     state: StateT,
@@ -83,8 +83,8 @@ pub fn dry_run_debug_traced<
     let mut debug_inspector = DebugInspector::new(options).map_err(from_creation_error)?;
 
     let execution = dry_run_with_inspector::<ChainSpecT, _, _, _, _>(
-        blockchain.clone(),
-        state.clone(),
+        &blockchain,
+        &state,
         cfg,
         transaction.clone(),
         &block,
