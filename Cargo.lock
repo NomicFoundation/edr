@@ -2929,6 +2929,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
@@ -3001,6 +3002,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "edr_chain_spec_observable"
+version = "0.3.8"
+dependencies = [
+ "edr_blockchain_api",
+ "edr_chain_spec",
+ "edr_chain_spec_evm",
+ "edr_observability",
+ "edr_precompile",
+ "edr_primitives",
+ "edr_state_api",
+]
+
+[[package]]
 name = "edr_chain_spec_provider"
 version = "0.3.8"
 dependencies = [
@@ -3009,11 +3023,11 @@ dependencies = [
  "edr_chain_config",
  "edr_chain_spec",
  "edr_chain_spec_block",
+ "edr_chain_spec_observable",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
  "edr_eip1559",
  "edr_eip7892",
- "edr_observability",
  "edr_primitives",
  "edr_transaction",
 ]
@@ -3276,6 +3290,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
@@ -3496,6 +3511,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
@@ -3603,6 +3619,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",

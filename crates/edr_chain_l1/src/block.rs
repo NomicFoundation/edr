@@ -22,11 +22,10 @@ use edr_chain_spec_evm::{
     config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
     ExecutionResultAndState, TransactionError,
 };
+use edr_chain_spec_observable::ObservableChainSpec;
 use edr_chain_spec_receipt::ReceiptConstructor;
 use edr_evm::dry_run;
-use edr_observability::{
-    EvmObservedData, EvmObserverConfig, ObservableChainSpec, ObservedExecution,
-};
+use edr_observability::{EvmObservedData, EvmObserverConfig, ObservedExecution};
 use edr_precompile::OverriddenPrecompileProvider;
 use edr_primitives::{
     keccak256, Address, Bloom, HashMap, HashSet, B256, KECCAK_NULL_RLP, KECCAK_RLP_EMPTY_ARRAY,
@@ -267,9 +266,9 @@ impl<
         BlockT: ?Sized + Block<ChainSpecT::SignedTransaction>,
         BlockchainErrorT: Debug + 'static + std::error::Error + Send + Sync,
         ChainSpecT: BlockChainSpec<
-                ProtocolHardfork: PartialOrd,
-                SignedTransaction: Clone + ExecutableTransaction,
-            > + ObservableChainSpec,
+            ProtocolHardfork: PartialOrd,
+            SignedTransaction: Clone + ExecutableTransaction,
+        >,
         ExecutionReceiptBuilderT: ExecutionReceiptBuilder<
             ChainSpecT::HaltReason,
             ChainSpecT::ProtocolHardfork,
@@ -425,7 +424,10 @@ impl<
             ChainSpecT,
             DatabaseComponentError<BlockchainErrorT, StateError>,
         >,
-    > {
+    >
+    where
+        ChainSpecT: ObservableChainSpec,
+    {
         self.validate_transaction(&transaction)?;
 
         let block_env = ChainSpecT::BlockEnv::new_block_env(

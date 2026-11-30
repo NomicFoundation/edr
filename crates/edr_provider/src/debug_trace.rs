@@ -6,10 +6,11 @@ use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
 use edr_chain_spec::{ChainSpec, EvmSpecId, ExecutableTransaction as _, TransactionValidation};
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{BlockEnvTrait as _, CfgEnv, DatabaseComponentError, TransactionError};
+use edr_chain_spec_observable::ObservableChainSpec;
 use edr_evm::run;
 use edr_observability::{
     DebugTraceContext, DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError,
-    DebugTracerError, ObservableChainSpec, ObservedExecution,
+    DebugTracerError, ObservedExecution,
 };
 use edr_primitives::{HashMap, B256, U256};
 use edr_solidity::recorded_trace_arena::RecordedTraceArena;
