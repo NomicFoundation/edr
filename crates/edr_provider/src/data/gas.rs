@@ -16,7 +16,7 @@ use edr_chain_spec_evm::{
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_eip7892::ScheduledBlobParams;
 use edr_eth::reward_percentile::RewardPercentile;
-use edr_inspection::ObservedExecution;
+use edr_observability::ObservedExecution;
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, HashMap, U256};
 use edr_receipt::ReceiptTrait as _;

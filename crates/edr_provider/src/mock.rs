@@ -1,1 +1,1 @@
-pub use edr_inspection::{CallOverrideResult, SyncCallOverride};
+pub use edr_observability::{CallOverrideResult, SyncCallOverride};

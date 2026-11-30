@@ -4,7 +4,7 @@ use edr_chain_spec::BlobExcessGasAndPrice;
 use edr_chain_spec_evm::{BlockEnvTrait, CfgEnv};
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_evm::set_guarantees;
-use edr_inspection::{ObservedExecution, ObservedExecutionError, ObservedExecutionRequest};
+use edr_observability::{ObservedExecution, ObservedExecutionError, ObservedExecutionRequest};
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, HashMap, B256, U256};
 use edr_state_api::{State, StateError};

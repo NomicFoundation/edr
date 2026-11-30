@@ -11,7 +11,7 @@ use edr_chain_spec::{
 use edr_chain_spec_evm::{config::EvmConfig, EvmChainSpec};
 pub use edr_chain_spec_evm::{result::ExecutionResult, Cfg, CfgEnv, TransactionError};
 pub use edr_database_components::{DatabaseComponentError, DatabaseComponents, WrapDatabaseRef};
-use edr_inspection::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig};
+use edr_observability::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig};
 use edr_primitives::{Address, HashMap, HashSet};
 use edr_state_api::{DynState, StateDiff, StateError};
 pub use revm_precompile::PrecompileFn;
@@ -124,7 +124,7 @@ pub struct BuiltBlockAndStateWithMetadata<BlockT, HaltReasonT: HaltReasonTrait> 
     pub precompile_addresses: HashSet<Address>,
     /// What was observed for each transaction, in block order. `None` if the
     /// builder was created without an observer.
-    pub transaction_observed_data: Option<Vec<EvmObservedData>>,
+    pub transactions_observed_data: Option<Vec<EvmObservedData>>,
 }
 
 /// A trait for building blocks.

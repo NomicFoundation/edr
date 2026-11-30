@@ -26,13 +26,13 @@ use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_chain_spec_rpc::{RpcBlockChainSpec, RpcChainSpec};
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
-use edr_inspection::{
-    ObservableChainSpec, ObservedExecution, ObservedExecutionErrorForChainSpec,
-    ObservedExecutionRequest,
-};
 use edr_napi_core::{
     napi,
     spec::{cast_provider_result_to_response, SyncNapiSpec},
+};
+use edr_observability::{
+    ObservableChainSpec, ObservedExecution, ObservedExecutionErrorForChainSpec,
+    ObservedExecutionRequest,
 };
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, HashMap, U256};
@@ -239,7 +239,7 @@ impl ObservableChainSpec for OpChainSpec {
         ObservedExecution<Self::HaltReason>,
         ObservedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
     > {
-        edr_inspection::revm::dry_run_observed::<Self, _, _, _>(
+        edr_observability::revm::dry_run_observed::<Self, _, _, _>(
             blockchain,
             state,
             cfg,

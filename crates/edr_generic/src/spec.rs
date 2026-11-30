@@ -29,7 +29,7 @@ use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_chain_spec_rpc::{RpcBlockChainSpec, RpcChainSpec};
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
-use edr_inspection::{
+use edr_observability::{
     ObservableChainSpec, ObservedExecution, ObservedExecutionErrorForChainSpec,
     ObservedExecutionRequest,
 };
@@ -288,7 +288,7 @@ impl ObservableChainSpec for GenericChainSpec {
         ObservedExecution<Self::HaltReason>,
         ObservedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
     > {
-        edr_inspection::revm::dry_run_observed::<Self, _, _, _>(
+        edr_observability::revm::dry_run_observed::<Self, _, _, _>(
             blockchain,
             state,
             cfg,

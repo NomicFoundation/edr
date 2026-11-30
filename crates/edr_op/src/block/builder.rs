@@ -11,7 +11,7 @@ use edr_chain_spec::TransactionValidation;
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{config::EvmConfig, DatabaseComponentError};
 use edr_eip1559::ConstantBaseFeeParams;
-use edr_inspection::EvmObserverConfig;
+use edr_observability::EvmObserverConfig;
 use edr_primitives::{Address, Bytes, HashMap, B256, KECCAK_NULL_RLP, U256};
 use edr_state_api::{DynState, StateError};
 

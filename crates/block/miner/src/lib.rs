@@ -13,8 +13,8 @@ use edr_chain_spec::{
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{config::EvmConfig, DatabaseComponentError, TransactionError};
-use edr_inspection::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig};
 use edr_mem_pool::{MemPool, OrderedTransaction};
+use edr_observability::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig};
 use edr_primitives::{Address, HashMap, HashSet, B256};
 use edr_signer::SignatureError;
 use edr_state_api::{DynState, StateError};
@@ -156,7 +156,7 @@ pub struct MineBlockResultAndStateWithMetadata<BlockT, HaltReasonT: HaltReasonTr
     /// The set of precompile addresses that were available during execution.
     pub precompile_addresses: HashSet<Address>,
     /// What was observed for each transaction, in block order.
-    pub transaction_observed_data: Vec<EvmObservedData>,
+    pub transactions_observed_data: Vec<EvmObservedData>,
 }
 
 impl<BlockT, HaltReasonT: HaltReasonTrait>
@@ -169,8 +169,8 @@ impl<BlockT, HaltReasonT: HaltReasonTrait>
         Self {
             block_and_state: block_and_state.block_and_state,
             precompile_addresses: block_and_state.precompile_addresses,
-            transaction_observed_data: block_and_state
-                .transaction_observed_data
+            transactions_observed_data: block_and_state
+                .transactions_observed_data
                 .expect("the block builder was created with an observer"),
         }
     }

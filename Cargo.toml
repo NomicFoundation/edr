@@ -30,7 +30,6 @@ members = [
     "crates/edr_eth",
     "crates/edr_gas_report",
     "crates/edr_instrument",
-    "crates/inspection",
     "crates/inspector/bytecode",
     "crates/edr_macros",
     "crates/edr_napi",
@@ -59,6 +58,7 @@ members = [
     "crates/eips/8037",
     "crates/evm",
     "crates/mem_pool",
+    "crates/observability",
     "crates/precompile",
     "crates/primitives",
     "crates/receipt/builder/api",
@@ -180,12 +180,12 @@ edr_eth = { path = "crates/edr_eth" }
 edr_evm = { path = "crates/evm" }
 edr_gas_report = { path = "crates/edr_gas_report" }
 edr_generic = { path = "crates/edr_generic" }
-edr_inspection = { path = "crates/inspection" }
 edr_inspector_bytecode = { path = "crates/inspector/bytecode" }
 edr_instrument = { path = "crates/edr_instrument" }
 edr_macros = { path = "crates/edr_macros" }
 edr_mem_pool = { path = "crates/mem_pool" }
 edr_napi_core = { path = "crates/edr_napi_core" }
+edr_observability = { path = "crates/observability" }
 edr_op = { path = "crates/edr_op" }
 edr_primitives = { path = "crates/primitives" }
 edr_precompile = { path = "crates/precompile" }
