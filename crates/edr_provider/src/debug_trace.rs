@@ -4,12 +4,12 @@ use alloy_rpc_types_trace::geth::{GethDebugTracingOptions, GethTrace};
 use edr_block_header::BlockHeader;
 use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
 use edr_chain_spec::{ChainSpec, EvmSpecId, ExecutableTransaction as _, TransactionValidation};
+use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{BlockEnvTrait as _, CfgEnv, DatabaseComponentError, TransactionError};
-use edr_chain_spec_provider::ProviderChainSpec;
 use edr_evm::run;
 use edr_observability::{
     DebugTraceContext, DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError,
-    DebugTracerError, ObservedExecution,
+    DebugTracerError, ObservableChainSpec, ObservedExecution,
 };
 use edr_primitives::{HashMap, B256, U256};
 use edr_solidity::recorded_trace_arena::RecordedTraceArena;
@@ -23,7 +23,10 @@ use crate::{
 /// Get trace output for `debug_traceTransaction`
 #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
 #[allow(clippy::too_many_arguments)]
-pub fn debug_trace_transaction<'header, ChainSpecT: ProviderChainSpec<SignedTransaction: Clone>>(
+pub fn debug_trace_transaction<
+    'header,
+    ChainSpecT: BlockChainSpec<SignedTransaction: Clone> + ObservableChainSpec,
+>(
     blockchain: &dyn BlockHashByNumber<Error = DynBlockchainError>,
     // Take ownership of the state so that we can apply throw-away modifications on it
     mut state: Box<dyn DynState>,

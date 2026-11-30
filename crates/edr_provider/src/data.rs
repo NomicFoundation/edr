@@ -186,8 +186,7 @@ pub type SendTransactionResultForChainSpec<ChainSpecT> = SendTransactionResult<
 #[derive(Debug)]
 pub struct SendTransactionResult<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT> {
     pub transaction_hash: B256,
-    pub mining_results:
-        Vec<MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT, EvmObservedData>>,
+    pub mining_results: Vec<MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT>>,
 }
 
 impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
@@ -206,7 +205,7 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
             .into_iter()
             .flat_map(|result| {
                 result
-                    .transaction_inspector_data
+                    .transactions_observed_data
                     .into_iter()
                     .zip(result.transaction_results)
                     .filter_map(|(observed_data, transaction_result)| {
@@ -234,7 +233,7 @@ impl<
             izip!(
                 result.block.transactions().iter(),
                 result.transaction_results.iter(),
-                result.transaction_inspector_data.iter()
+                result.transactions_observed_data.iter()
             )
             .find_map(|(transaction, exec_result, trace)| {
                 if *transaction.transaction_hash() == self.transaction_hash {
@@ -1593,7 +1592,7 @@ where
         >,
         mut options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     ) -> Result<
-        MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         let (block_timestamp, new_offset) = self.next_block_timestamp(options.timestamp)?;
@@ -2290,7 +2289,7 @@ where
         &mut self,
         options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     ) -> Result<
-        MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         self.mine_and_commit_block_impl(Self::mine_block_with_mem_pool, options)
@@ -2303,7 +2302,7 @@ where
         number_of_blocks: u64,
         interval: u64,
     ) -> Result<
-        Vec<MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>>,
+        Vec<MineBlockResultWithMetadataForChainSpec<ChainSpecT>>,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         // There should be at least 2 blocks left for the reservation to work,
@@ -2317,9 +2316,7 @@ where
 
         let mine_block_with_interval =
             |data: &mut ProviderData<ChainSpecT, TimerT>,
-             mined_blocks: &mut Vec<
-                MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
-            >|
+             mined_blocks: &mut Vec<MineBlockResultWithMetadataForChainSpec<ChainSpecT>>|
              -> Result<(), ProviderErrorForChainSpec<ChainSpecT>> {
                 let previous_timestamp = mined_blocks
                     .last()
