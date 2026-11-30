@@ -428,7 +428,7 @@ impl<
     > {
         self.validate_transaction(&transaction)?;
 
-        let block_env = HeaderAndEvmSpec::new_block_env(
+        let block_env = ChainSpecT::BlockEnv::new_block_env(
             &self.header,
             self.cfg.spec.clone(),
             self.block_config.scheduled_blob_params.as_ref(),
