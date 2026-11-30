@@ -165,7 +165,8 @@ pub trait BlockBuilder<
     type LocalBlock;
 
     /// Creates a new block builder. With an `observer_config`, every added
-    /// transaction is observed.
+    /// transaction is observed, and [`Self::finalize_block`] returns `Some`
+    /// observed data with one entry per added transaction, in block order.
     #[allow(clippy::too_many_arguments)]
     fn new_block_builder(
         blockchain: &'builder dyn Blockchain<

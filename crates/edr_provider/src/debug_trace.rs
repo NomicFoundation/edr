@@ -180,15 +180,23 @@ impl<TransactionValidationErrorT> DebugTraceError<TransactionValidationErrorT> {
             DebugTracedExecutionError::Database(DatabaseComponentError::State(error)) => {
                 DebugTraceError::State(error)
             }
-            DebugTracedExecutionError::DebugTracer(error) => match error {
-                DebugTracerError::InvalidTracerConfig => DebugTraceError::InvalidTracerConfig,
-                DebugTracerError::JsTracerNotEnabled => DebugTraceError::JsTracerNotEnabled,
-                DebugTracerError::MuxInspector(error) => DebugTraceError::MuxInspector(error),
-                DebugTracerError::UnsupportedTracer => DebugTraceError::UnsupportedTracer,
-            },
+            DebugTracedExecutionError::DebugTracer(error) => error.into(),
             DebugTracedExecutionError::Transaction(error) => {
                 DebugTraceError::TransactionError(error)
             }
+        }
+    }
+}
+
+impl<TransactionValidationErrorT> From<DebugTracerError>
+    for DebugTraceError<TransactionValidationErrorT>
+{
+    fn from(error: DebugTracerError) -> Self {
+        match error {
+            DebugTracerError::InvalidTracerConfig => DebugTraceError::InvalidTracerConfig,
+            DebugTracerError::JsTracerNotEnabled => DebugTraceError::JsTracerNotEnabled,
+            DebugTracerError::MuxInspector(error) => DebugTraceError::MuxInspector(error),
+            DebugTracerError::UnsupportedTracer => DebugTraceError::UnsupportedTracer,
         }
     }
 }

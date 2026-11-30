@@ -46,11 +46,11 @@ impl From<&EvmObserverConfig> for SolidityTracingInspectorArgs {
     }
 }
 
-/// An observer for the EVM that collects information about the execution by
-/// directly inspecting the EVM.
+/// An observer for the EVM that collects information about the execution of a
+/// single transaction by directly inspecting the EVM.
 ///
-/// The observer is stateless, without any awareness of when a transaction
-/// starts or ends.
+/// Create one per transaction and consume it with
+/// [`EvmObserver::collect_and_report`].
 pub struct EvmObserver {
     bytecode_collector: ExecutedBytecodeCollector,
     code_coverage: Option<CodeCoverageReporter>,
@@ -99,13 +99,8 @@ impl EvmObservedData {
 impl EvmObserver {
     /// Creates a new instance with the provided configuration.
     pub fn new(config: EvmObserverConfig) -> Self {
-        // The tracing inspector must be created unconditionally: the
-        // recorded traces are needed to generate stack traces for
-        // transaction failures (see `get_stack_trace`) and to detect
-        // internal out-of-gas errors during gas estimation (see
-        // `has_internal_oog`). Whether traces are also included in
-        // responses is decided separately, according to
-        // `include_call_traces`.
+        // Traces are always recorded, whatever `include_call_traces` says:
+        // callers also use them, e.g. for stack traces of failed transactions.
         let tracing_inspector = SolidityTracingInspector::new((&config).into());
 
         let code_coverage = config
