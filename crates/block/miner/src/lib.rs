@@ -86,47 +86,39 @@ pub enum MineBlockError<
 }
 
 /// Helper type for a chain-specific [`MineBlockResultWithMetadata`].
-pub type MineBlockResultWithMetadataForChainSpec<ChainSpecT, InspectorDataT = ()> =
-    MineBlockResultWithMetadata<
-        Arc<<ChainSpecT as BlockChainSpec>::Block>,
-        <ChainSpecT as ChainSpec>::HaltReason,
-        <ChainSpecT as ChainSpec>::SignedTransaction,
-        InspectorDataT,
-    >;
+pub type MineBlockResultWithMetadataForChainSpec<ChainSpecT> = MineBlockResultWithMetadata<
+    Arc<<ChainSpecT as BlockChainSpec>::Block>,
+    <ChainSpecT as ChainSpec>::HaltReason,
+    <ChainSpecT as ChainSpec>::SignedTransaction,
+>;
 
 #[derive(Debug)]
-pub struct MineBlockResultWithMetadata<
-    BlockT,
-    HaltReasonT: HaltReasonTrait,
-    SignedTransactionT,
-    InspectorDataT = (),
-> {
+pub struct MineBlockResultWithMetadata<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT> {
     /// Mined block
     pub block: BlockT,
     /// The set of precompile addresses that were available during execution.
     pub precompile_addresses: HashSet<Address>,
-    /// Data collected from inspectors during mining, indexed by transaction
-    /// number in the block.
-    pub transaction_inspector_data: Vec<InspectorDataT>,
+    /// What was observed for each transaction, in block order.
+    pub transactions_observed_data: Vec<EvmObservedData>,
     /// Transaction results
     pub transaction_results: Vec<ExecutionResult<HaltReasonT>>,
     phantom: PhantomData<SignedTransactionT>,
 }
 
-impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT, InspectorDataT>
-    MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT, InspectorDataT>
+impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
+    MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT>
 {
     /// Constructs a new instance.
     pub fn new(
         block: BlockT,
         precompile_addresses: HashSet<Address>,
-        transaction_inspector_data: Vec<InspectorDataT>,
+        transactions_observed_data: Vec<EvmObservedData>,
         transaction_results: Vec<ExecutionResult<HaltReasonT>>,
     ) -> Self {
         Self {
             block,
             precompile_addresses,
-            transaction_inspector_data,
+            transactions_observed_data,
             transaction_results,
             phantom: PhantomData,
         }
@@ -136,9 +128,8 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT, InspectorDataT>
 impl<
         BlockT: Block<SignedTransactionT>,
         HaltReasonT: HaltReasonTrait,
-        InspectorDataT,
         SignedTransactionT: ExecutableTransaction,
-    > MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT, InspectorDataT>
+    > MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT>
 {
     /// Whether the block contains a transaction with the given hash.
     pub fn has_transaction(&self, transaction_hash: &B256) -> bool {

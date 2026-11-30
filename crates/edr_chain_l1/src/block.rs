@@ -90,7 +90,7 @@ pub struct EthBlockBuilder<
     // creation should be deterministic.
     precompile_addresses: HashSet<Address>,
     observer_config: Option<EvmObserverConfig>,
-    transaction_observed_data: Option<Vec<EvmObservedData>>,
+    transactions_observed_data: Option<Vec<EvmObservedData>>,
     _phantom: PhantomData<fn() -> (EvmChainSpecT, ExecutionReceiptBuilderT)>,
     // Net cumulative gas used (after refunds), tracked separately because from Amsterdam
     // (EIP-7778) the header's `gas_used` is gross (before refunds).
@@ -406,7 +406,7 @@ impl<
             withdrawals: inputs.withdrawals,
             custom_precompiles,
             precompile_addresses,
-            transaction_observed_data: observer_config.as_ref().map(|_| Vec::new()),
+            transactions_observed_data: observer_config.as_ref().map(|_| Vec::new()),
             observer_config,
             _phantom: PhantomData,
             cumulative_gas_used: 0,
@@ -478,7 +478,7 @@ impl<
         );
 
         if let (Some(observed_data), Some(observed)) =
-            (self.transaction_observed_data.as_mut(), observed)
+            (self.transactions_observed_data.as_mut(), observed)
         {
             observed_data.push(observed);
         }
@@ -727,7 +727,7 @@ impl<
                 transaction_results: self.transaction_results,
             },
             precompile_addresses: self.precompile_addresses,
-            transactions_observed_data: self.transaction_observed_data,
+            transactions_observed_data: self.transactions_observed_data,
         })
     }
 }

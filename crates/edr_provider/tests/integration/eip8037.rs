@@ -31,7 +31,6 @@ use edr_mem_pool::MemPoolAddTransactionError;
 use edr_primitives::{address, Address, Bytecode, Bytes, B256, U256};
 use edr_provider::{
     config::{ConfigOption, ProviderConfig},
-    observability::EvmObservedData,
     test_utils::{
         create_test_config, one_ether, set_genesis_state_with_owned_accounts, ProviderTestFixture,
     },
@@ -190,7 +189,7 @@ fn deploy(
     sign(fixture, nonce, gas_limit, TxKind::Create, init_code)
 }
 
-type MineResult = MineBlockResultWithMetadataForChainSpec<L1ChainSpec, EvmObservedData>;
+type MineResult = MineBlockResultWithMetadataForChainSpec<L1ChainSpec>;
 
 /// Queues the transactions (automining is off) and mines them into one block.
 fn mine(
