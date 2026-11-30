@@ -25,7 +25,7 @@ use revm_inspectors::tracing::StackSnapshotType;
 
 use crate::{call_override::Mocker, console_log::ConsoleLogCollector, SyncCallOverride};
 
-/// Configuration for a [`EvmObserver`].
+/// Configuration for observing the execution of a transaction.
 #[derive(Clone)]
 pub struct EvmObserverConfig {
     pub call_override: Option<Arc<dyn SyncCallOverride>>,
