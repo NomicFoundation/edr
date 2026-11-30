@@ -1,5 +1,4 @@
-//! [`ObservableChainSpec`](crate::ObservableChainSpec) implementation shared by
-//! chains that run on revm.
+//! `ObservableChainSpec` implementation shared by chains that run on revm.
 
 use edr_blockchain_api::BlockHashByNumber;
 use edr_chain_spec_evm::{result::ExecutionResultAndState, BlockEnvTrait, CfgEnv, EvmChainSpec};
