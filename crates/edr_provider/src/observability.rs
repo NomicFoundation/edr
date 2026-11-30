@@ -3,9 +3,7 @@ use std::sync::Arc;
 
 use edr_coverage::reporter::SyncOnCollectedCoverageCallback;
 use edr_gas_report::SyncOnCollectedGasReportCallback;
-pub use edr_observability::{
-    EvmObservedData, EvmObserver, EvmObserverCollectionError, EvmObserverConfig,
-};
+pub use edr_observability::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig};
 use edr_solidity::{config::IncludeTraces, contract_decoder::ContractDecoder};
 use parking_lot::RwLock;
 pub use revm_inspectors::tracing::StackSnapshotType;
@@ -23,7 +21,7 @@ pub type Config = ObservabilityConfig;
 /// Configuration for collecting information about executed transactions.
 ///
 /// This can happen at multiple levels:
-/// - **EVM-level**: Using a [`EvmObserver`] to inspect the EVM execution.
+/// - **EVM-level**: Using an EVM observer to inspect the EVM execution.
 /// - **Provider-level**: Using finalised execution results.
 #[derive(Clone, Default)]
 pub struct ObservabilityConfig {
@@ -82,7 +80,7 @@ impl Debug for ObservabilityConfig {
     }
 }
 
-/// Creates the configuration of an [`EvmObserver`] from the provided
+/// Creates the configuration of an EVM observer from the provided
 /// [`ObservabilityConfig`].
 pub fn evm_observer_config(
     config: &ObservabilityConfig,

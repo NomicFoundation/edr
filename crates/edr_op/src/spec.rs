@@ -226,8 +226,8 @@ impl EvmChainSpec for OpChainSpec {
 impl ObservableChainSpec for OpChainSpec {
     fn dry_run_debug_traced<
         BlockT: BlockEnvTrait,
-        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync> + Clone,
-        StateT: State<Error: 'static + std::error::Error + Send + Sync> + Clone,
+        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
+        StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
         blockchain: BlockchainT,
         state: StateT,
