@@ -7,7 +7,7 @@ use edr_chain_spec::{ChainSpec, EvmSpecId, ExecutableTransaction as _, Transacti
 use edr_chain_spec_evm::{BlockEnvTrait as _, CfgEnv, DatabaseComponentError, TransactionError};
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_evm::run;
-use edr_inspection::{
+use edr_observability::{
     DebugTraceContext, DebugTraceRequest, DebugTracerError, ObservedExecution,
     ObservedExecutionError, ObservedExecutionRequest,
 };

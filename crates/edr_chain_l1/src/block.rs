@@ -24,7 +24,7 @@ use edr_chain_spec_evm::{
 };
 use edr_chain_spec_receipt::ReceiptConstructor;
 use edr_evm::dry_run;
-use edr_inspection::{
+use edr_observability::{
     EvmObservedData, EvmObserverConfig, ObservableChainSpec, ObservedExecution,
     ObservedExecutionError, ObservedExecutionRequest,
 };
@@ -743,7 +743,7 @@ impl<
                 transaction_results: self.transaction_results,
             },
             precompile_addresses: self.precompile_addresses,
-            transaction_observed_data: self.transaction_observed_data,
+            transactions_observed_data: self.transaction_observed_data,
         })
     }
 }

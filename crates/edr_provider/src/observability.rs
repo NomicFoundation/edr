@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use edr_coverage::reporter::SyncOnCollectedCoverageCallback;
 use edr_gas_report::SyncOnCollectedGasReportCallback;
-pub use edr_inspection::{
+pub use edr_observability::{
     EvmObservedData, EvmObserver, EvmObserverCollectionError, EvmObserverConfig,
 };
 use edr_solidity::{config::IncludeTraces, contract_decoder::ContractDecoder};

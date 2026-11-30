@@ -50,10 +50,10 @@ use edr_eth::{
 };
 use edr_evm::set_guarantees;
 use edr_gas_report::{GasReport, GasReportCreationError, SyncOnCollectedGasReportCallback};
-use edr_inspection::{
+use edr_mem_pool::{account_next_nonce, MemPool, OrderedTransaction};
+use edr_observability::{
     DebugTraceRequest, ObservedExecution, ObservedExecutionError, ObservedExecutionRequest,
 };
-use edr_mem_pool::{account_next_nonce, MemPool, OrderedTransaction};
 use edr_precompile::PrecompileFn;
 use edr_primitives::{
     Address, Bytecode, Bytes, ChainId, HashMap, HashSet, StorageKey, B256, KECCAK_EMPTY, U256,
@@ -1636,7 +1636,7 @@ where
         Ok(MineBlockResultWithMetadata::new(
             block_and_total_difficulty.block,
             result.precompile_addresses,
-            result.transaction_observed_data,
+            result.transactions_observed_data,
             result.block_and_state.transaction_results,
         ))
     }
@@ -1699,7 +1699,7 @@ where
             for (transaction, execution_result, inspector_data) in izip!(
                 result.block_and_state.block.transactions().iter(),
                 result.block_and_state.transaction_results.iter(),
-                result.transaction_observed_data.iter()
+                result.transactions_observed_data.iter()
             ) {
                 match report.add(
                     &mut contract_decoder,
@@ -3635,9 +3635,9 @@ mod tests {
             },
         )?;
 
-        assert_eq!(result.transaction_observed_data.len(), 1);
+        assert_eq!(result.transactions_observed_data.len(), 1);
         let console_log_inputs = result
-            .transaction_observed_data
+            .transactions_observed_data
             .into_iter()
             .next()
             .expect("There should be a transaction")

@@ -10,7 +10,7 @@ use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_chain_spec_rpc::{RpcChainSpec, RpcEthBlock, RpcTransaction, RpcTypeFrom};
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
-use edr_inspection::ObservableChainSpec;
+use edr_observability::ObservableChainSpec;
 use edr_primitives::{HashMap, B256, U256};
 use edr_transaction::{TransactionAndBlock, TransactionType};
 

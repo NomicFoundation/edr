@@ -1,5 +1,5 @@
 [package]
-name = "edr_inspection"
+name = "edr_observability"
 version.workspace = true
 edition.workspace = true
 
