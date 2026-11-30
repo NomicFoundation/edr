@@ -44,7 +44,6 @@ edr_eth.workspace = true
 edr_evm.workspace = true
 edr_gas_report.workspace = true
 edr_observability.workspace = true
-edr_inspector_bytecode.workspace = true
 edr_mem_pool.workspace = true
 edr_precompile.workspace = true
 edr_primitives.workspace = true
@@ -76,7 +75,6 @@ log = { version = "0.4.20", default-features = false }
 lru.workspace = true
 parking_lot.workspace = true
 rand.workspace = true
-revm-inspector.workspace = true
 revm-inspectors.workspace = true
 rpds = { version = "1.2.0", default-features = false, features = ["std"] }
 serde.workspace = true
