@@ -8,8 +8,8 @@ use edr_chain_spec_evm::{BlockEnvTrait as _, CfgEnv, DatabaseComponentError, Tra
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_evm::run;
 use edr_observability::{
-    DebugTraceContext, DebugTraceRequest, DebugTracerError, ObservedExecution,
-    ObservedExecutionError, ObservedExecutionRequest,
+    DebugTraceContext, DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError,
+    DebugTracerError, ObservedExecution,
 };
 use edr_primitives::{HashMap, B256, U256};
 use edr_solidity::recorded_trace_arena::RecordedTraceArena;
@@ -50,39 +50,40 @@ pub fn debug_trace_transaction<'header, ChainSpecT: ProviderChainSpec<SignedTran
     for (transaction_index, transaction) in transactions.into_iter().enumerate() {
         if transaction.transaction_hash() == transaction_hash {
             let include_call_traces = observer_config.include_call_traces;
-            let request = ObservedExecutionRequest {
-                observer_config,
-                debug_trace: Some(DebugTraceRequest {
-                    options: tracing_options,
-                    context: Some(DebugTraceContext {
-                        block_hash: Some(block_hash),
-                        transaction_index: Some(transaction_index),
-                        transaction_hash: Some(*transaction.transaction_hash()),
-                    }),
+            let debug_trace = DebugTraceRequest {
+                options: tracing_options,
+                context: Some(DebugTraceContext {
+                    block_hash: Some(block_hash),
+                    transaction_index: Some(transaction_index),
+                    transaction_hash: Some(*transaction.transaction_hash()),
                 }),
             };
 
-            let ObservedExecution {
-                execution,
-                observed,
+            let DebugTracedExecution {
+                observed_execution:
+                    ObservedExecution {
+                        execution,
+                        observed,
+                    },
                 geth_trace,
-            } = ChainSpecT::dry_run_observed(
+            } = ChainSpecT::dry_run_debug_traced(
                 blockchain,
                 state.as_ref(),
                 evm_config,
                 transaction,
                 &block,
                 &HashMap::default(),
-                request,
+                observer_config,
+                debug_trace,
             )
-            .map_err(DebugTraceError::from_observed_execution_error)?;
+            .map_err(DebugTraceError::from_debug_traced_execution_error)?;
 
             let execution_trace =
                 observed.into_call_traces(include_call_traces, execution.result.is_success());
 
             return Ok(DebugTraceResultWithCallTraces {
                 execution_traces: execution_trace.into_iter().collect(),
-                result: geth_trace.expect("a debug trace was requested"),
+                result: geth_trace,
             });
         } else {
             run::<ChainSpecT, _, _, _>(
@@ -164,28 +165,30 @@ pub enum DebugTraceError<TransactionValidationErrorT> {
 }
 
 impl<TransactionValidationErrorT> DebugTraceError<TransactionValidationErrorT> {
-    /// Converts from the error of an observed execution.
-    pub fn from_observed_execution_error(
-        error: ObservedExecutionError<
+    /// Converts from the error of a debug-traced execution.
+    pub fn from_debug_traced_execution_error(
+        error: DebugTracedExecutionError<
             DatabaseComponentError<DynBlockchainError, StateError>,
             TransactionValidationErrorT,
         >,
     ) -> Self {
         match error {
-            ObservedExecutionError::ObservedDataCollection(error) => error.into(),
-            ObservedExecutionError::Database(DatabaseComponentError::Blockchain(error)) => {
+            DebugTracedExecutionError::ObservedDataCollection(error) => error.into(),
+            DebugTracedExecutionError::Database(DatabaseComponentError::Blockchain(error)) => {
                 DebugTraceError::Blockchain(error)
             }
-            ObservedExecutionError::Database(DatabaseComponentError::State(error)) => {
+            DebugTracedExecutionError::Database(DatabaseComponentError::State(error)) => {
                 DebugTraceError::State(error)
             }
-            ObservedExecutionError::DebugTracer(error) => match error {
+            DebugTracedExecutionError::DebugTracer(error) => match error {
                 DebugTracerError::InvalidTracerConfig => DebugTraceError::InvalidTracerConfig,
                 DebugTracerError::JsTracerNotEnabled => DebugTraceError::JsTracerNotEnabled,
                 DebugTracerError::MuxInspector(error) => DebugTraceError::MuxInspector(error),
                 DebugTracerError::UnsupportedTracer => DebugTraceError::UnsupportedTracer,
             },
-            ObservedExecutionError::Transaction(error) => DebugTraceError::TransactionError(error),
+            DebugTracedExecutionError::Transaction(error) => {
+                DebugTraceError::TransactionError(error)
+            }
         }
     }
 }

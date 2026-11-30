@@ -11,7 +11,9 @@ use edr_chain_spec::{
 use edr_chain_spec_evm::{config::EvmConfig, EvmChainSpec};
 pub use edr_chain_spec_evm::{result::ExecutionResult, Cfg, CfgEnv, TransactionError};
 pub use edr_database_components::{DatabaseComponentError, DatabaseComponents, WrapDatabaseRef};
-use edr_observability::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig};
+use edr_observability::{
+    EvmObservedData, EvmObserverCollectionError, EvmObserverConfig, ObservedExecutionError,
+};
 use edr_primitives::{Address, HashMap, HashSet};
 use edr_state_api::{DynState, StateDiff, StateError};
 pub use revm_precompile::PrecompileFn;
@@ -101,6 +103,20 @@ pub enum BlockTransactionError<DatabaseErrorT, TransactionValidationErrorT> {
     /// Transaction error
     #[error(transparent)]
     Transaction(#[from] TransactionError<DatabaseErrorT, TransactionValidationErrorT>),
+}
+
+impl<DatabaseErrorT, TransactionValidationErrorT>
+    From<ObservedExecutionError<DatabaseErrorT, TransactionValidationErrorT>>
+    for BlockTransactionError<DatabaseErrorT, TransactionValidationErrorT>
+{
+    fn from(error: ObservedExecutionError<DatabaseErrorT, TransactionValidationErrorT>) -> Self {
+        match error {
+            ObservedExecutionError::ObservedDataCollection(error) => {
+                Self::ObservedDataCollection(error)
+            }
+            ObservedExecutionError::Transaction(error) => Self::Transaction(error),
+        }
+    }
 }
 
 /// The result of building a block, including the state. This result needs to be

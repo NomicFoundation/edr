@@ -30,8 +30,8 @@ use edr_chain_spec_rpc::{RpcBlockChainSpec, RpcChainSpec};
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
 use edr_observability::{
-    ObservableChainSpec, ObservedExecution, ObservedExecutionErrorForChainSpec,
-    ObservedExecutionRequest,
+    DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionErrorForChainSpec,
+    EvmObserverConfig, ObservableChainSpec, ObservedExecution, ObservedExecutionErrorForChainSpec,
 };
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, Bytes, HashMap, B256, U256};
@@ -274,8 +274,8 @@ impl EvmChainSpec for GenericChainSpec {
 impl ObservableChainSpec for GenericChainSpec {
     fn dry_run_observed<
         BlockT: BlockEnvTrait,
-        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync> + Clone,
-        StateT: State<Error: 'static + std::error::Error + Send + Sync> + Clone,
+        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
+        StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
         blockchain: BlockchainT,
         state: StateT,
@@ -283,7 +283,7 @@ impl ObservableChainSpec for GenericChainSpec {
         transaction: Self::SignedTransaction,
         block: BlockT,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
-        request: ObservedExecutionRequest,
+        observer_config: EvmObserverConfig,
     ) -> Result<
         ObservedExecution<Self::HaltReason>,
         ObservedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
@@ -295,7 +295,36 @@ impl ObservableChainSpec for GenericChainSpec {
             transaction,
             block,
             custom_precompiles,
-            request,
+            observer_config,
+        )
+    }
+
+    fn dry_run_debug_traced<
+        BlockT: BlockEnvTrait,
+        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync> + Clone,
+        StateT: State<Error: 'static + std::error::Error + Send + Sync> + Clone,
+    >(
+        blockchain: BlockchainT,
+        state: StateT,
+        cfg: CfgEnv<Self::ProtocolHardfork>,
+        transaction: Self::SignedTransaction,
+        block: BlockT,
+        custom_precompiles: &HashMap<Address, PrecompileFn>,
+        observer_config: EvmObserverConfig,
+        debug_trace: DebugTraceRequest,
+    ) -> Result<
+        DebugTracedExecution<Self::HaltReason>,
+        DebugTracedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
+    > {
+        edr_observability::revm::dry_run_debug_traced::<Self, _, _, _>(
+            blockchain,
+            state,
+            cfg,
+            transaction,
+            block,
+            custom_precompiles,
+            observer_config,
+            debug_trace,
         )
     }
 }

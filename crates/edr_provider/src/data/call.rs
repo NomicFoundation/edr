@@ -4,7 +4,7 @@ use edr_chain_spec::BlobExcessGasAndPrice;
 use edr_chain_spec_evm::{BlockEnvTrait, CfgEnv};
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_evm::set_guarantees;
-use edr_observability::{ObservedExecution, ObservedExecutionError, ObservedExecutionRequest};
+use edr_observability::{ObservedExecution, ObservedExecutionError};
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, HashMap, B256, U256};
 use edr_state_api::{State, StateError};
@@ -83,11 +83,6 @@ where
 {
     set_guarantees(&mut cfg_env);
 
-    let request = ObservedExecutionRequest {
-        observer_config: observer_config.clone(),
-        debug_trace: None,
-    };
-
     ChainSpecT::dry_run_observed(
         &blockchain,
         &state,
@@ -95,13 +90,10 @@ where
         transaction,
         BlockEnvWithZeroBaseFee { inner: block_env },
         custom_precompiles,
-        request,
+        observer_config.clone(),
     )
     .map_err(|error| match error {
         ObservedExecutionError::Transaction(error) => ProviderError::RunTransaction(error),
         ObservedExecutionError::ObservedDataCollection(error) => ProviderError::from(error),
-        ObservedExecutionError::Database(_) | ObservedExecutionError::DebugTracer(_) => {
-            unreachable!("only the debug tracer fails with these, and none was requested")
-        }
     })
 }

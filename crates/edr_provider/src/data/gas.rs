@@ -293,7 +293,6 @@ fn measure_gas_with_full_limit<
     let ObservedExecution {
         observed: evm_observed_data,
         execution: execution_result,
-        geth_trace: _,
     } = call::run_call::<ChainSpecT, _, _>(
         context.blockchain,
         context.new_block_env(),
