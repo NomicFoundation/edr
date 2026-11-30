@@ -1,9 +1,9 @@
 //! Observation of transaction execution, requested as data.
 //!
-//! Callers describe what to observe with an [`ObservedExecutionRequest`] and
-//! receive an [`ObservedExecution`]. Each chain drives its engine's inspectors
-//! behind [`ObservableChainSpec`], so no inspector type crosses the chain
-//! boundary.
+//! Callers describe what to observe with an [`EvmObserverConfig`], optionally
+//! with a [`DebugTraceRequest`], and receive an [`ObservedExecution`]. Each
+//! chain drives its engine's inspectors behind [`ObservableChainSpec`], so no
+//! inspector type crosses the chain boundary.
 
 mod call_override;
 mod console_log;
@@ -27,15 +27,6 @@ pub use self::{
     observer::{EvmObservedData, EvmObserver, EvmObserverCollectionError, EvmObserverConfig},
 };
 
-/// What to observe while running a transaction.
-pub struct ObservedExecutionRequest {
-    /// The observer that collects traces, console logs, executed code and
-    /// coverage, and applies call overrides.
-    pub observer_config: EvmObserverConfig,
-    /// A Geth debug tracer to run alongside the observer.
-    pub debug_trace: Option<DebugTraceRequest>,
-}
-
 /// A Geth debug tracer request, as used by `debug_trace*`.
 pub struct DebugTraceRequest {
     pub options: GethDebugTracingOptions,
@@ -55,8 +46,12 @@ pub struct DebugTraceContext {
 pub struct ObservedExecution<HaltReasonT> {
     pub execution: ExecutionResultAndStateWithMetadata<HaltReasonT>,
     pub observed: EvmObservedData,
-    /// Present if a debug tracer was requested.
-    pub geth_trace: Option<GethTrace>,
+}
+
+/// An observed execution that was also traced by a Geth debug tracer.
+pub struct DebugTracedExecution<HaltReasonT> {
+    pub observed_execution: ObservedExecution<HaltReasonT>,
+    pub geth_trace: GethTrace,
 }
 
 impl<HaltReasonT> ObservedExecution<HaltReasonT> {
@@ -83,11 +78,6 @@ pub enum DebugTracerError {
 pub enum ObservedExecutionError<DatabaseErrorT, TransactionValidationErrorT> {
     #[error(transparent)]
     ObservedDataCollection(#[from] EvmObserverCollectionError),
-    /// Database error while building the debug trace.
-    #[error(transparent)]
-    Database(DatabaseErrorT),
-    #[error(transparent)]
-    DebugTracer(#[from] DebugTracerError),
     #[error(transparent)]
     Transaction(TransactionError<DatabaseErrorT, TransactionValidationErrorT>),
 }
@@ -99,12 +89,53 @@ pub type ObservedExecutionErrorForChainSpec<ChainSpecT, BlockchainErrorT, StateE
         <<ChainSpecT as ChainSpec>::SignedTransaction as TransactionValidation>::ValidationError,
     >;
 
-/// Runs a transaction in a chain's EVM, observed as described by a request.
+/// Error from a debug-traced execution.
+#[derive(Debug, thiserror::Error)]
+pub enum DebugTracedExecutionError<DatabaseErrorT, TransactionValidationErrorT> {
+    #[error(transparent)]
+    ObservedDataCollection(#[from] EvmObserverCollectionError),
+    /// Database error while building the debug trace.
+    #[error(transparent)]
+    Database(DatabaseErrorT),
+    #[error(transparent)]
+    DebugTracer(#[from] DebugTracerError),
+    #[error(transparent)]
+    Transaction(TransactionError<DatabaseErrorT, TransactionValidationErrorT>),
+}
+
+/// Helper type for a chain-specific [`DebugTracedExecutionError`].
+pub type DebugTracedExecutionErrorForChainSpec<ChainSpecT, BlockchainErrorT, StateErrorT> =
+    DebugTracedExecutionError<
+        DatabaseComponentError<BlockchainErrorT, StateErrorT>,
+        <<ChainSpecT as ChainSpec>::SignedTransaction as TransactionValidation>::ValidationError,
+    >;
+
+/// Runs a transaction in a chain's EVM, observed as described by an
+/// [`EvmObserverConfig`].
 pub trait ObservableChainSpec: ChainSpec + ProtocolHardforkChainSpec {
-    /// Runs a transaction without committing the state, observing it as
-    /// described by `request`.
+    /// Runs a transaction without committing the state, observing it.
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]
     fn dry_run_observed<
+        BlockT: BlockEnvTrait,
+        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
+        StateT: State<Error: 'static + std::error::Error + Send + Sync>,
+    >(
+        blockchain: BlockchainT,
+        state: StateT,
+        cfg: CfgEnv<Self::ProtocolHardfork>,
+        transaction: Self::SignedTransaction,
+        block: BlockT,
+        custom_precompiles: &HashMap<Address, PrecompileFn>,
+        observer_config: EvmObserverConfig,
+    ) -> Result<
+        ObservedExecution<Self::HaltReason>,
+        ObservedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
+    >;
+
+    /// Runs a transaction without committing the state, observing it and
+    /// tracing it with a Geth debug tracer.
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    fn dry_run_debug_traced<
         BlockT: BlockEnvTrait,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync> + Clone,
         StateT: State<Error: 'static + std::error::Error + Send + Sync> + Clone,
@@ -115,9 +146,10 @@ pub trait ObservableChainSpec: ChainSpec + ProtocolHardforkChainSpec {
         transaction: Self::SignedTransaction,
         block: BlockT,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
-        request: ObservedExecutionRequest,
+        observer_config: EvmObserverConfig,
+        debug_trace: DebugTraceRequest,
     ) -> Result<
-        ObservedExecution<Self::HaltReason>,
-        ObservedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
+        DebugTracedExecution<Self::HaltReason>,
+        DebugTracedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
     >;
 }

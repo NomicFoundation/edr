@@ -26,7 +26,6 @@ use edr_chain_spec_receipt::ReceiptConstructor;
 use edr_evm::dry_run;
 use edr_observability::{
     EvmObservedData, EvmObserverConfig, ObservableChainSpec, ObservedExecution,
-    ObservedExecutionError, ObservedExecutionRequest,
 };
 use edr_precompile::OverriddenPrecompileProvider;
 use edr_primitives::{
@@ -445,15 +444,9 @@ impl<
             )?;
 
         let (execution, observed) = if let Some(observer_config) = &self.observer_config {
-            let request = ObservedExecutionRequest {
-                observer_config: observer_config.clone(),
-                debug_trace: None,
-            };
-
             let ObservedExecution {
                 execution,
                 observed,
-                geth_trace: _,
             } = ChainSpecT::dry_run_observed(
                 self.blockchain,
                 self.state.as_ref(),
@@ -461,17 +454,8 @@ impl<
                 transaction.clone(),
                 block_env,
                 self.custom_precompiles,
-                request,
-            )
-            .map_err(|error| match error {
-                ObservedExecutionError::Transaction(error) => BlockTransactionError::from(error),
-                ObservedExecutionError::ObservedDataCollection(error) => {
-                    BlockTransactionError::ObservedDataCollection(error)
-                }
-                ObservedExecutionError::Database(_) | ObservedExecutionError::DebugTracer(_) => {
-                    unreachable!("only the debug tracer fails with these, and none was requested")
-                }
-            })?;
+                observer_config.clone(),
+            )?;
 
             (execution, Some(observed))
         } else {

@@ -52,7 +52,7 @@ use edr_evm::set_guarantees;
 use edr_gas_report::{GasReport, GasReportCreationError, SyncOnCollectedGasReportCallback};
 use edr_mem_pool::{account_next_nonce, MemPool, OrderedTransaction};
 use edr_observability::{
-    DebugTraceRequest, ObservedExecution, ObservedExecutionError, ObservedExecutionRequest,
+    DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError, ObservedExecution,
 };
 use edr_precompile::PrecompileFn;
 use edr_primitives::{
@@ -2017,40 +2017,43 @@ where
             let mut cfg_env = cfg_env;
             set_guarantees(&mut cfg_env);
 
-            let request = ObservedExecutionRequest {
-                observer_config,
-                debug_trace: Some(DebugTraceRequest {
-                    options: tracing_options,
-                    context: None,
-                }),
-            };
-
-            let ObservedExecution {
-                execution,
-                observed,
+            let DebugTracedExecution {
+                observed_execution:
+                    ObservedExecution {
+                        execution,
+                        observed,
+                    },
                 geth_trace,
-            } = ChainSpecT::dry_run_observed(
+            } = ChainSpecT::dry_run_debug_traced(
                 blockchain,
                 state.as_ref(),
                 cfg_env,
                 transaction,
                 &block_env,
                 &custom_precompiles,
-                request,
+                observer_config,
+                DebugTraceRequest {
+                    options: tracing_options,
+                    context: None,
+                },
             )
             .map_err(|error| match error {
-                ObservedExecutionError::Transaction(error) => ProviderError::RunTransaction(error),
-                ObservedExecutionError::ObservedDataCollection(error) => ProviderError::from(error),
-                error => {
-                    ProviderError::DebugTrace(DebugTraceError::from_observed_execution_error(error))
+                DebugTracedExecutionError::Transaction(error) => {
+                    ProviderError::RunTransaction(error)
                 }
+                DebugTracedExecutionError::ObservedDataCollection(error) => {
+                    ProviderError::from(error)
+                }
+                error => ProviderError::DebugTrace(
+                    DebugTraceError::from_debug_traced_execution_error(error),
+                ),
             })?;
 
             let execution_trace =
                 observed.into_call_traces(include_call_traces, execution.result.is_success());
 
             Ok(DebugTraceResultWithCallTraces {
-                result: geth_trace.expect("a debug trace was requested"),
+                result: geth_trace,
                 execution_traces: execution_trace.into_iter().collect(),
             })
         })?
