@@ -58,6 +58,7 @@ fn get_provider<
 // `eth_debugTraceTransaction` should succeed
 // even if block header does not contain `excess_blob_gas` in Cancun or above
 // https://github.com/NomicFoundation/edr/issues/947
+/// Requirement: `generic-blob-gas.missing-excess-blob-gas-defaults-to-zero`
 #[serial]
 #[tokio::test(flavor = "multi_thread")]
 async fn issue_947_generic_evm_should_default_excess_gas() -> anyhow::Result<()> {

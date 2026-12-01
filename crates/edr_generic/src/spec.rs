@@ -465,6 +465,7 @@ mod tests {
         }
     }
 
+    /// Requirement: `generic-blob-gas.missing-excess-blob-gas-defaults-to-zero`
     #[test]
     fn generic_block_constructor_should_default_excess_blob_gas_for_cancun() {
         let header = build_block_header(None); // No blob gas information
@@ -485,6 +486,7 @@ mod tests {
         );
     }
 
+    /// Requirement: `generic-blob-gas.missing-excess-blob-gas-defaults-to-zero`
     #[test]
     fn generic_block_constructor_should_default_excess_blob_gas_for_prague() {
         let header = build_block_header(None); // No blob gas information
@@ -505,6 +507,7 @@ mod tests {
         );
     }
 
+    /// Requirement: `generic-blob-gas.missing-excess-blob-gas-defaults-to-zero`
     #[test]
     fn generic_block_constructor_should_default_excess_blob_gas_for_osaka() {
         let header = build_block_header(None); // No blob gas information
