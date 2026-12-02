@@ -189,6 +189,7 @@ async fn create_pays_base_cost_and_creation_access_regardless_of_value_from_amst
 // The lower intrinsic cost makes a cheaper transaction valid: funded with
 // exactly the intrinsic gas, it is included, and its execution halts out of
 // gas as soon as the code runs.
+/// Requirement: `request-validation.intrinsic-gas`
 #[tokio::test(flavor = "multi_thread")]
 async fn transaction_funding_only_the_intrinsic_gas_is_included_and_halts_from_amsterdam(
 ) -> anyhow::Result<()> {
