@@ -54,12 +54,12 @@ use edr_precompile::PrecompileFn;
 use edr_primitives::{
     Address, Bytecode, Bytes, ChainId, HashMap, HashSet, StorageKey, B256, KECCAK_EMPTY, U256,
 };
+use edr_protocol::transaction;
 use edr_receipt::{log::FilterLog, ExecutionReceipt, ReceiptTrait as _};
 use edr_rpc_eth::client::{EthRpcClient, EthRpcClientForChainSpec, HeaderMap};
 use edr_runtime::{
     inspector::DualInspector,
     overrides::{StateOverrides, StateRefOverrider},
-    transaction,
 };
 use edr_signer::{
     public_key_to_address, FakeSign as _, RecoveryMessage, Sign as _, SignatureWithRecoveryId,
@@ -109,7 +109,7 @@ use crate::{
         ObservedExecution,
     },
     pending::BlockchainWithPending,
-    requests::hardhat::rpc_types::ForkMetadata,
+    requests::{hardhat::rpc_types::ForkMetadata, validation::validate_transaction},
     snapshot::Snapshot,
     spec::{
         ForkedBlockchainForChainSpec, LocalBlockchainForChainSpec, ProviderSpec,
@@ -1319,7 +1319,7 @@ where
 
         if self.impersonated_accounts.contains(&sender) {
             let signed_transaction = request.fake_sign(sender);
-            transaction::validate(
+            validate_transaction(
                 signed_transaction,
                 self.evm_spec_id(),
                 self.transaction_execution_gas_bound(),
@@ -1336,7 +1336,7 @@ where
             let signed_transaction =
                 unsafe { request.sign_for_sender_unchecked(secret_key, sender) }?;
 
-            transaction::validate(
+            validate_transaction(
                 signed_transaction,
                 self.evm_spec_id(),
                 self.transaction_execution_gas_bound(),
@@ -2899,12 +2899,7 @@ where
         // Minimum gas cost that is required for transaction to be included in
         // the target block, under that block's hardfork
         let spec_id: EvmSpecId = cfg_env.spec.clone().into();
-        let minimum_cost = transaction::calculate_initial_tx_gas_for_tx(
-            &transaction,
-            spec_id,
-            edr_eip2780::transaction_intrinsic_gas_info_for_hardfork(&transaction, spec_id),
-        )
-        .initial_total_gas();
+        let minimum_cost = transaction::intrinsic_gas(&transaction, spec_id);
 
         let custom_precompiles = self.precompile_overrides.clone();
         let observer_config =

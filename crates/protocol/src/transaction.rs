@@ -1,16 +1,22 @@
-use std::fmt::Debug;
-
 use edr_chain_spec::{EvmSpecId, EvmTransactionValidationError, Transaction};
-use edr_transaction::TxKind;
 use revm_handler::validation::validate_initial_tx_gas;
-pub use revm_interpreter::gas::calculate_initial_tx_gas_for_tx;
+use revm_interpreter::gas::calculate_initial_tx_gas_for_tx;
 
-/// An error that occurred while during [`validate`].
+/// Returns the gas a transaction is charged before execution under the
+/// provided hardfork.
+pub fn intrinsic_gas(transaction: &impl Transaction, spec_id: EvmSpecId) -> u64 {
+    calculate_initial_tx_gas_for_tx(
+        transaction,
+        spec_id,
+        edr_eip2780::transaction_intrinsic_gas_info_for_hardfork(transaction, spec_id),
+    )
+    .initial_total_gas()
+}
+
+/// The transaction's gas limit doesn't cover the gas charged before
+/// execution.
 #[derive(Debug, thiserror::Error)]
-pub enum CreationError {
-    /// Creating contract without any data.
-    #[error("Contract creation without any data provided")]
-    ContractMissingData,
+pub enum IntrinsicGasError {
     /// Transaction gas limit is insufficient for gas floor.
     #[error("Transaction requires gas floor of {gas_floor} but got limit of {gas_limit}")]
     GasFloorTooHigh {
@@ -29,40 +35,37 @@ pub enum CreationError {
     },
 }
 
-/// Validates the transaction. `None` disables the EIP-7825 check on execution
-/// gas.
-pub fn validate<TransactionT: Transaction>(
-    transaction: TransactionT,
+/// Validates that the transaction's gas limit covers its intrinsic gas and
+/// calldata floor under the provided hardfork. `None` disables the EIP-7825
+/// check on execution gas.
+pub fn validate_intrinsic_gas(
+    transaction: &impl Transaction,
     spec_id: EvmSpecId,
     transaction_execution_gas_bound: Option<u64>,
-) -> Result<TransactionT, CreationError> {
+) -> Result<(), IntrinsicGasError> {
     const EIP7623_DISABLED: bool = false;
 
-    if transaction.kind() == TxKind::Create && transaction.input().is_empty() {
-        return Err(CreationError::ContractMissingData);
-    }
-
     match validate_initial_tx_gas(
-        &transaction,
+        transaction,
         spec_id,
         EIP7623_DISABLED,
         spec_id >= EvmSpecId::AMSTERDAM,
         // `u64::MAX` is REVM's way of circumventing the transaction gas cap check.
         transaction_execution_gas_bound.unwrap_or(u64::MAX),
-        edr_eip2780::transaction_intrinsic_gas_info_for_hardfork(&transaction, spec_id),
+        edr_eip2780::transaction_intrinsic_gas_info_for_hardfork(transaction, spec_id),
     ) {
-        Ok(_) => Ok(transaction),
+        Ok(_) => Ok(()),
         Err(EvmTransactionValidationError::CallGasCostMoreThanGasLimit {
             initial_gas,
             gas_limit,
-        }) => Err(CreationError::InsufficientGas {
+        }) => Err(IntrinsicGasError::InsufficientGas {
             initial_gas_cost: initial_gas,
             gas_limit,
         }),
         Err(EvmTransactionValidationError::GasFloorMoreThanGasLimit {
             gas_floor,
             gas_limit,
-        }) => Err(CreationError::GasFloorTooHigh {
+        }) => Err(IntrinsicGasError::GasFloorTooHigh {
             gas_floor,
             gas_limit,
         }),
@@ -73,6 +76,7 @@ pub fn validate<TransactionT: Transaction>(
 #[cfg(test)]
 mod tests {
     use edr_primitives::{Address, Bytes, U256};
+    use edr_transaction::TxKind;
 
     use super::*;
 
@@ -95,12 +99,12 @@ mod tests {
         let transaction = request.fake_sign(caller);
         let transaction = edr_chain_l1::L1SignedTransaction::from(transaction);
 
-        let result = validate(transaction, EvmSpecId::BERLIN, None);
+        let result = validate_intrinsic_gas(&transaction, EvmSpecId::BERLIN, None);
 
         let expected_gas_cost = 21_000;
         assert!(matches!(
             result,
-            Err(CreationError::InsufficientGas {
+            Err(IntrinsicGasError::InsufficientGas {
                 initial_gas_cost,
                 gas_limit: TOO_LOW_GAS_LIMIT,
             }) if initial_gas_cost == expected_gas_cost
@@ -109,35 +113,6 @@ mod tests {
         assert_eq!(
             result.unwrap_err().to_string(),
             format!("Transaction requires at least 21000 gas but got {TOO_LOW_GAS_LIMIT}")
-        );
-
-        Ok(())
-    }
-
-    #[test]
-    fn create_missing_data() -> anyhow::Result<()> {
-        let caller = Address::random();
-
-        let request = edr_chain_l1::request::Eip155 {
-            nonce: 0,
-            gas_price: 0,
-            gas_limit: 30_000,
-            kind: TxKind::Create,
-            value: U256::ZERO,
-            input: Bytes::new(),
-            chain_id: 123,
-        };
-
-        let transaction = request.fake_sign(caller);
-        let transaction = edr_chain_l1::L1SignedTransaction::from(transaction);
-
-        let result = validate(transaction, EvmSpecId::BERLIN, None);
-
-        assert!(matches!(result, Err(CreationError::ContractMissingData)));
-
-        assert_eq!(
-            result.unwrap_err().to_string(),
-            "Contract creation without any data provided"
         );
 
         Ok(())
@@ -164,11 +139,11 @@ mod tests {
         let transaction = request.fake_sign(caller);
         let transaction = edr_chain_l1::L1SignedTransaction::from(transaction);
 
-        let result = validate(transaction, EvmSpecId::AMSTERDAM, None);
+        let result = validate_intrinsic_gas(&transaction, EvmSpecId::AMSTERDAM, None);
 
         assert!(matches!(
             result,
-            Err(CreationError::InsufficientGas {
+            Err(IntrinsicGasError::InsufficientGas {
                 initial_gas_cost: TX_BASE_COST,
                 gas_limit: TOO_LOW_GAS_LIMIT,
             })

@@ -8,5 +8,3 @@
 /// Types for EVM inspectors.
 pub mod inspector;
 pub mod overrides;
-/// Types for Ethereum transactions
-pub mod transaction;

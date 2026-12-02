@@ -1,0 +1,21 @@
+[package]
+name = "edr_protocol"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+alloy-eips = { workspace = true, default-features = false }
+edr_chain_spec.workspace = true
+edr_eip2780.workspace = true
+revm-handler.workspace = true
+revm-interpreter.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+edr_chain_l1.workspace = true
+edr_primitives.workspace = true
+edr_transaction.workspace = true
+
+[lints]
+workspace = true

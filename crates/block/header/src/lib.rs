@@ -14,6 +14,7 @@ use edr_primitives::{
     b256, keccak256, Address, Bloom, Bytes, B256, B64, KECCAK_NULL_RLP, KECCAK_RLP_EMPTY_ARRAY,
     U256,
 };
+use edr_protocol::blob::blob_excess_gas_and_price;
 
 pub use self::overrides::HeaderOverrides;
 
@@ -157,13 +158,7 @@ fn blob_excess_gas_and_price_for_evm_spec(
 ) -> BlobExcessGasAndPrice {
     let blob_params = blob_params_for_hardfork(evm_spec_id, timestamp, scheduled_blob_params);
 
-    BlobExcessGasAndPrice::new(
-        blob_gas.excess_gas,
-        blob_params
-            .update_fraction
-            .try_into()
-            .expect("blob update fraction is too large"),
-    )
+    blob_excess_gas_and_price(blob_gas.excess_gas, &blob_params)
 }
 
 impl<HardforkT: Into<EvmSpecId>> BlockEnvForHardfork<HardforkT> for BlockHeader {

@@ -2,14 +2,14 @@ use edr_block_api::Block as _;
 use edr_chain_spec::{EvmSpecId, TransactionValidation};
 use edr_eth::{fee_history::FeeHistoryResult, reward_percentile::RewardPercentile, BlockSpec};
 use edr_primitives::{U256, U64};
-use edr_runtime::{overrides::StateOverrides, transaction};
+use edr_runtime::overrides::StateOverrides;
 use edr_signer::FakeSign as _;
 use edr_transaction::TransactionMut;
 
 use crate::{
     data::ProviderData,
     error::{ProviderErrorForChainSpec, TransactionFailureWithCallTraces},
-    requests::validation::validate_post_merge_block_tags,
+    requests::validation::{validate_post_merge_block_tags, validate_transaction},
     spec::{CallContext, FromRpcType as _, MaybeSender as _, SyncProviderSpec},
     time::TimeSinceEpoch,
     ProviderError, ProviderResultWithCallTraces,
@@ -175,7 +175,7 @@ fn resolve_estimate_gas_request<
 
     let evm_spec_id: EvmSpecId = data.hardfork_at_block_spec(block_spec)?.into();
     let execution_gas_bound = data.transaction_execution_gas_bound_at_hardfork(evm_spec_id);
-    transaction::validate(transaction, evm_spec_id, execution_gas_bound)
+    validate_transaction(transaction, evm_spec_id, execution_gas_bound)
         .map_err(ProviderError::TransactionCreationError)
 }
 

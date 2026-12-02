@@ -60,6 +60,7 @@ members = [
     "crates/mem_pool",
     "crates/precompile",
     "crates/primitives",
+    "crates/protocol",
     "crates/receipt/builder/api",
     "crates/solidity/collector/eip712",
     "crates/solidity/parser/slang",
@@ -187,6 +188,7 @@ edr_napi_core = { path = "crates/edr_napi_core" }
 edr_op = { path = "crates/edr_op" }
 edr_primitives = { path = "crates/primitives" }
 edr_precompile = { path = "crates/precompile" }
+edr_protocol = { path = "crates/protocol" }
 edr_provider = { path = "crates/edr_provider" }
 edr_receipt = { path = "crates/edr_receipt" }
 edr_receipt_builder_api = { path = "crates/receipt/builder/api" }

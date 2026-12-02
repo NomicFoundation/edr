@@ -8,11 +8,11 @@ use edr_chain_l1::{
     L1ChainSpec,
 };
 use edr_primitives::{address, Address, Bytecode, Bytes, U256};
+use edr_protocol::transaction::IntrinsicGasError;
 use edr_provider::{
     AccountOverride, MethodInvocation, Provider, ProviderError, ProviderErrorForChainSpec,
-    ProviderRequest, ResponseWithCallTraces, TransactionFailureReason,
+    ProviderRequest, ResponseWithCallTraces, TransactionCreationError, TransactionFailureReason,
 };
-use edr_runtime::transaction::CreationError;
 use edr_test_utils::bytecode::{opcode, BytecodeBuilder};
 use revm_primitives::{
     eip2780::{TX_BASE_COST, TX_VALUE_COST},
@@ -251,10 +251,10 @@ async fn transaction_funding_only_the_intrinsic_gas_is_included_and_halts_from_a
         matches!(
             result,
             Err(ProviderError::TransactionCreationError(
-                CreationError::InsufficientGas {
+                TransactionCreationError::IntrinsicGas(IntrinsicGasError::InsufficientGas {
                     initial_gas_cost: PRE_AMSTERDAM_INTRINSIC_GAS,
                     gas_limit: INTRINSIC_GAS,
-                }
+                })
             ))
         ),
         "gas limit below the pre-Amsterdam intrinsic gas should be rejected: {result:?}"
