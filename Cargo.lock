@@ -392,7 +392,7 @@ dependencies = [
  "futures",
  "futures-utils-wasm",
  "http",
- "lru",
+ "lru 0.18.5",
  "parking_lot 0.12.5",
  "pin-project",
  "serde",
@@ -3588,7 +3588,7 @@ dependencies = [
  "k256 0.13.4",
  "lazy_static",
  "log",
- "lru",
+ "lru 0.19.2",
  "parking_lot 0.13.0",
  "pastey",
  "rand 0.9.5",
@@ -4554,7 +4554,7 @@ dependencies = [
  "itertools 0.15.0",
  "jsonpath_lib",
  "k256 0.13.4",
- "lru",
+ "lru 0.19.2",
  "memchr",
  "p256",
  "parking_lot 0.13.0",
@@ -6152,6 +6152,15 @@ name = "lru"
 version = "0.18.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef9ac18847474e638e3702b76c65d4eb93428471a74778ef0f1be711717f89b5"
+dependencies = [
+ "hashbrown 0.17.0",
+]
+
+[[package]]
+name = "lru"
+version = "0.19.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4e2a1b977b42ee8b53a2a4adbd1183431c493f1d1960b7ccd893e2f0b9407ba"
 dependencies = [
  "hashbrown 0.17.0",
 ]
