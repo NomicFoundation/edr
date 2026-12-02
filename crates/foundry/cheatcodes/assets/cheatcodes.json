@@ -4341,7 +4341,7 @@
     {
       "func": {
         "id": "eip712HashStruct_0",
-        "description": "Generates the struct hash of the canonical EIP-712 type representation and its abi-encoded data.\nSupports 2 different inputs:\n 1. Name of a primary type previously declared via the\n    `eip712CanonicalTypes` runner configuration\n 2. String representation of the type (i.e. \"Foo(Bar bar) Bar(uint256 baz)\").\n    Note: the cheatcode will use the canonical type even if the input is malformed\n          with the wrong order of elements or with extra whitespaces.",
+        "description": "Generates the struct hash of the canonical EIP-712 type representation and its abi-encoded data.\nSupports 2 different inputs:\n 1. Name of a struct type, declared in the running test contract's\n    Solidity source or one of its imports. These are parsed once, when\n    the test run starts.\n 2. String representation of the type (i.e. \"Foo(Bar bar) Bar(uint256 baz)\").\n    Note: the cheatcode will use the canonical type even if the input is malformed\n          with the wrong order of elements or with extra whitespaces.",
         "declaration": "function eip712HashStruct(string calldata typeNameOrDefinition, bytes calldata abiEncodedData) external pure returns (bytes32 typeHash);",
         "visibility": "external",
         "mutability": "pure",
@@ -4381,7 +4381,7 @@
     {
       "func": {
         "id": "eip712HashType_0",
-        "description": "Generates the hash of the canonical EIP-712 type representation.\nSupports 2 different inputs:\n 1. Name of a primary type previously declared via the\n    `eip712CanonicalTypes` runner configuration.\n 2. String representation of the type (i.e. \"Foo(Bar bar) Bar(uint256 baz)\").\n    Note: the cheatcode will use the canonical type even if the input is malformed\n          with the wrong order of elements or with extra whitespaces.",
+        "description": "Generates the hash of the canonical EIP-712 type representation.\nSupports 2 different inputs:\n 1. Name of a struct type, declared in the running test contract's\n    Solidity source or one of its imports. These are parsed once, when\n    the test run starts.\n 2. String representation of the type (i.e. \"Foo(Bar bar) Bar(uint256 baz)\").\n    Note: the cheatcode will use the canonical type even if the input is malformed\n          with the wrong order of elements or with extra whitespaces.",
         "declaration": "function eip712HashType(string calldata typeNameOrDefinition) external pure returns (bytes32 typeHash);",
         "visibility": "external",
         "mutability": "pure",
@@ -6440,6 +6440,26 @@
     },
     {
       "func": {
+        "id": "getSlotNumber",
+        "description": "Gets the current `block.slotnum`.\nUse this instead of `block.slotnum` after `vm.rollSlot`, as the compiler assumes\n`block.slotnum` is constant across a transaction and may optimize repeated reads away.\nNot available on EVM versions before Amsterdam.\nIf used on unsupported EVM versions it will revert.",
+        "declaration": "function getSlotNumber() external view returns (uint64 slotNumber);",
+        "visibility": "external",
+        "mutability": "view",
+        "signature": "getSlotNumber()",
+        "selector": "0xa50d337b",
+        "selectorBytes": [
+          165,
+          13,
+          51,
+          123
+        ]
+      },
+      "group": "evm",
+      "status": "stable",
+      "safety": "safe"
+    },
+    {
+      "func": {
         "id": "getStateDiff",
         "description": "Returns state diffs from current `vm.startStateDiffRecording` session.",
         "declaration": "function getStateDiff() external view returns (string memory diff);",
@@ -6595,6 +6615,26 @@
         ]
       },
       "group": "filesystem",
+      "status": "stable",
+      "safety": "safe"
+    },
+    {
+      "func": {
+        "id": "isIsolateMode",
+        "description": "Returns true if isolated test execution is enabled.",
+        "declaration": "function isIsolateMode() external view returns (bool result);",
+        "visibility": "external",
+        "mutability": "view",
+        "signature": "isIsolateMode()",
+        "selector": "0x17a5dbab",
+        "selectorBytes": [
+          23,
+          165,
+          219,
+          171
+        ]
+      },
+      "group": "evm",
       "status": "stable",
       "safety": "safe"
     },
@@ -9140,6 +9180,26 @@
           131,
           15,
           123
+        ]
+      },
+      "group": "evm",
+      "status": "stable",
+      "safety": "unsafe"
+    },
+    {
+      "func": {
+        "id": "rollSlot",
+        "description": "Sets `block.slotnum` without changing the block number or timestamp.\nNot available on EVM versions before Amsterdam.\nIf used on unsupported EVM versions it will revert.",
+        "declaration": "function rollSlot(uint64 newSlotNumber) external;",
+        "visibility": "external",
+        "mutability": "",
+        "signature": "rollSlot(uint64)",
+        "selector": "0xf53fbdc4",
+        "selectorBytes": [
+          245,
+          63,
+          189,
+          196
         ]
       },
       "group": "evm",

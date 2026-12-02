@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::{collections::HashMap, num::NonZeroU32, path::PathBuf};
 
 use derive_more::Debug;
 use edr_primitives::hex;
@@ -182,53 +182,56 @@ pub struct SolidityTestRunnerConfigArgs<'env> {
     /// mode.
     /// Defaults to false.
     pub generate_gas_report: Option<bool>,
-    /// A list of EIP-712 canonical type definitions that can be referenced by
-    /// type name in the `eip712HashType` and `eip712HashStruct` cheatcodes.
-    ///
-    /// Each entry is an independent, self-contained type definition. A
-    /// definition that references nested struct types must inline those
-    /// struct definitions, per the EIP-712 `encodeType` spec.
-    ///
-    /// Only the primary (leftmost) type of each entry is registered by name.
-    /// Nested struct types referenced inside an entry are *not* registered
-    /// under their own names. To look up a nested struct by name from a
-    /// cheatcode, add it as a separate top-level entry whose primary type
-    /// is the nested struct.
-    ///
-    /// The type of a struct is encoded as:
-    ///
-    /// `name ‖ "(" ‖ member₁ ‖ "," ‖ member₂ ‖ "," ‖ … ‖ memberₙ ")"`
-    ///
-    /// where each member is written as `type ‖ " " ‖ name`.
-    ///
-    /// Entries that fail to parse cause a startup error listing every bad
-    /// entry.
-    ///
-    /// Example — to make both `Mail` and `Person` reachable by name:
-    ///
-    /// ```text
-    /// "Mail(Person from,Person to,string contents)Person(address wallet,string name)"
-    /// "Person(address wallet,string name)"
-    /// ```
-    ///
-    /// With *only* the first entry, `vm.eip712HashType("Mail")` works but
-    /// `vm.eip712HashType("Person")` fails with an unknown-type error.
-    pub eip712_canonical_types: Option<Vec<String>>,
     /// Maps the solc source names of the test-suite sources (e.g.
     /// `project/test/Foo.t.sol`) to their absolute paths on disk.
     ///
-    /// Used to parse inline test configuration (`forge-config:`/
-    /// `hardhat-config:` NatSpec directives) directly from the sources. A test
-    /// source without an entry has no inline configuration collected.
+    /// The test sources are parsed to collect inline test configuration
+    /// (`forge-config:`/`hardhat-config:` NatSpec directives) and the EIP-712
+    /// struct definitions served to the `eip712HashType` and
+    /// `eip712HashStruct` cheatcodes.
+    ///
+    /// Omitting the map (or passing an empty one) disables collection
+    /// entirely: no source is read or parsed, and no run can be rejected for a
+    /// source-level problem. Both features require solc 0.8 or newer, so
+    /// disabling collection is how a project whose test sources predate that
+    /// keeps running its tests.
+    ///
+    /// A non-empty map must name the source of every test suite a run selects,
+    /// with no exceptions, and every source backing a selected suite is
+    /// parsed. An entry no selected suite uses is never opened. Each problem
+    /// found across all of them — a suite with no entry, an unreadable file, a
+    /// solc version older than 0.8, a source that does not parse, an
+    /// ill-formed directive — is accumulated and reported together on
+    /// `testSourceErrors`, rejecting the run before any test executes rather
+    /// than silently leaving a suite without inline configuration or EIP-712
+    /// types.
+    ///
+    /// Only the sources of the suites a run selects are read and parsed. Since
+    /// `testPattern` and `excludeTestPattern` filter test functions rather
+    /// than suites, that is every suite passed to the run.
     pub test_source_paths: Option<HashMap<String, String>>,
     /// Maps non-relative Solidity import paths (as written in `import`
     /// statements, e.g. `forge-std/src/Test.sol`) to absolute file paths on
-    /// disk, for parsing inline test configuration.
+    /// disk, for resolving imports while parsing the test sources (see
+    /// `testSourcePaths`).
     ///
     /// Relative import paths (`./`, `../`) are resolved against the importing
     /// file and need no entry here; only non-relative paths (package imports)
     /// do.
     pub import_mappings: Option<HashMap<String, String>>,
+    /// Globs matched against each source file's path relative to
+    /// `projectRoot`, with forward slashes, e.g. `contracts/vendor/**` or
+    /// `node_modules/@uniswap/permit2/**`, written without a leading `./` or
+    /// `/`. A file outside the project root is matched by its absolute path.
+    ///
+    /// A struct declared in a matching file is not collected, including when
+    /// the matching file is the test's own source. Excluding a file is how a
+    /// project settles a clash between two reachable structs of the same name.
+    ///
+    /// Exclusion only affects EIP-712 collection, never inline configuration.
+    /// There is no opposite setting, because every reachable struct is
+    /// collected. Defaults to excluding nothing.
+    pub eip712_exclude_globs: Option<Vec<String>>,
     /// The Solidity test profile this run was started with.
     ///
     /// An inline-config directive prefixed with a profile name
@@ -290,9 +293,9 @@ impl SolidityTestRunnerConfigArgs<'_> {
             test_pattern,
             exclude_test_pattern,
             generate_gas_report,
-            eip712_canonical_types,
             test_source_paths,
             import_mappings,
+            eip712_exclude_globs,
             test_profile,
             declared_test_profiles,
         } = self;
@@ -383,17 +386,6 @@ impl SolidityTestRunnerConfigArgs<'_> {
                 .collect::<Result<_, napi::Error>>()?,
             seed: fuzz.seed,
             allow_internal_expect_revert: allow_internal_expect_revert.unwrap_or(false),
-            eip712_types_by_name: foundry_cheatcodes::parse_eip712_canonical_types(
-                eip712_canonical_types.unwrap_or_default(),
-            )
-            .map_err(|errors| {
-                let msg = errors
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                napi::Error::new(Status::InvalidArg, msg)
-            })?,
         };
 
         let on_collected_coverage_fn = observability.map_or_else(
@@ -442,6 +434,7 @@ impl SolidityTestRunnerConfigArgs<'_> {
             generate_gas_report,
             test_source_paths,
             import_mappings,
+            eip712_exclude_globs: eip712_exclude_globs.unwrap_or_default(),
             test_profile,
             declared_test_profiles,
         };
@@ -456,16 +449,13 @@ impl SolidityTestRunnerConfigArgs<'_> {
 pub struct FuzzConfigArgs {
     /// Path where fuzz failures are recorded and replayed if set.
     pub failure_persist_dir: Option<String>,
-    /// Name of the file to record fuzz failures, defaults to `failures`.
-    pub failure_persist_file: Option<String>,
     /// The amount of fuzz runs to perform for each fuzz test case. Higher
     /// values gives more confidence in results at the cost of testing
     /// speed.
     /// Defaults to 256.
     pub runs: Option<u32>,
-    /// The maximum number of combined inputs that may be rejected before the
-    /// test as a whole aborts. “Global” filters apply to the whole test
-    /// case. If the test case is rejected, the whole thing is regenerated.
+    /// The maximum number of inputs that `vm.assume` may reject before the
+    /// test as a whole aborts. 0 disables the limit and requires a `timeout`.
     /// Defaults to 65536.
     pub max_test_rejects: Option<u32>,
     /// Hexadecimal string.
@@ -490,6 +480,12 @@ pub struct FuzzConfigArgs {
     /// Optional timeout (in seconds) for each property test.
     /// Defaults to none (no timeout).
     pub timeout: Option<u32>,
+    /// Upper bound on the number of parallel workers that run each fuzz test.
+    /// The runs are split between the workers, and fewer workers are used
+    /// when `runs` is below 64 per worker. Must be at least 1. Set to 1 for
+    /// reproducible runs and the lowest CPU and memory usage.
+    /// Defaults to the number of available threads.
+    pub workers: Option<u32>,
 }
 
 impl TryFrom<FuzzConfigArgs> for FuzzConfig {
@@ -498,7 +494,6 @@ impl TryFrom<FuzzConfigArgs> for FuzzConfig {
     fn try_from(value: FuzzConfigArgs) -> Result<Self, Self::Error> {
         let FuzzConfigArgs {
             failure_persist_dir,
-            failure_persist_file,
             runs,
             max_test_rejects,
             seed,
@@ -507,10 +502,10 @@ impl TryFrom<FuzzConfigArgs> for FuzzConfig {
             include_push_bytes,
             show_logs,
             timeout,
+            workers,
         } = value;
 
         let failure_persist_dir = failure_persist_dir.map(PathBuf::from);
-        let failure_persist_file = failure_persist_file.unwrap_or_else(|| "failures".to_string());
         let seed = seed
             .map(|s| {
                 s.parse().map_err(|_err| {
@@ -518,14 +513,21 @@ impl TryFrom<FuzzConfigArgs> for FuzzConfig {
                 })
             })
             .transpose()?;
+        let workers = workers
+            .map(|workers| {
+                NonZeroU32::new(workers).ok_or_else(|| {
+                    napi::Error::new(Status::InvalidArg, "`workers` must be at least 1")
+                })
+            })
+            .transpose()?;
 
         let mut fuzz = FuzzConfig {
             seed,
             failure_persist_dir,
-            failure_persist_file,
             // TODO https://github.com/NomicFoundation/edr/issues/657
             gas_report_samples: 0,
             timeout,
+            workers,
             ..FuzzConfig::default()
         };
 
@@ -636,10 +638,10 @@ impl InvariantConfigArgs {
             include_storage,
             include_push_bytes,
             // These aren't used in the invariant config.
-            failure_persist_file: _,
             max_test_rejects: _,
             seed: _,
             show_logs: _,
+            workers: _,
             timeout,
         } = fuzz;
 

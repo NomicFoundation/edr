@@ -18,14 +18,15 @@ use edr_inspector_bytecode::ExecutedBytecodeCollector;
 use edr_primitives::{Address, Bytes, HashMap, HashSet};
 use edr_receipt::{log::ExecutionLog, ExecutionResult};
 use edr_solidity::{
-    config::IncludeTraces, contract_decoder::ContractDecoder, tracing::SolidityTracingInspector,
+    config::IncludeTraces,
+    contract_decoder::ContractDecoder,
+    recorded_trace_arena::RecordedTraceArena,
+    tracing::{SolidityTracingInspector, SolidityTracingInspectorArgs},
 };
 use edr_state_api::State;
-use foundry_evm_traces::CallTraceArena;
 use parking_lot::RwLock;
 use revm_inspector::JournalExt;
 pub use revm_inspectors::tracing::StackSnapshotType;
-use revm_inspectors::tracing::{TracingInspector, TracingInspectorConfig};
 
 use crate::{
     console_log::ConsoleLogCollector,
@@ -129,6 +130,16 @@ impl EvmObserverConfig {
     }
 }
 
+impl From<&EvmObserverConfig> for SolidityTracingInspectorArgs {
+    fn from(config: &EvmObserverConfig) -> Self {
+        Self {
+            contract_decoder: config.contract_decoder.clone(),
+            record_memory: config.record_memory,
+            record_stack: config.record_stack,
+        }
+    }
+}
+
 /// An observer for the EVM that collects information about the execution by
 /// directly inspecting the EVM.
 ///
@@ -167,9 +178,9 @@ impl JsonRpcError for EvmObserverCollectionError {
 pub struct EvmObservedData {
     /// Mapping of contract address to executed bytecode
     pub address_to_executed_code: HashMap<Address, Bytes>,
-    /// The call trace arena collected during execution, including ABI-decoded
+    /// The trace collected during execution, including ABI-decoded
     /// information.
-    pub call_trace_arena: CallTraceArena,
+    pub execution_trace: RecordedTraceArena,
     /// Encoded `console.log` call inputs
     pub encoded_console_logs: Vec<Bytes>,
 }
@@ -179,47 +190,35 @@ impl EvmObservedData {
         self,
         include: IncludeTraces,
         is_success: bool,
-    ) -> Option<CallTraceArena> {
+    ) -> Option<RecordedTraceArena> {
         include
             .should_include(|| !is_success)
-            .then_some(self.call_trace_arena)
+            .then_some(self.execution_trace)
     }
 }
 
 impl EvmObserver {
     /// Creates a new instance with the provided configuration.
     pub fn new(config: EvmObserverConfig) -> Self {
+        // The tracing inspector must be created unconditionally: the
+        // recorded traces are needed to generate stack traces for
+        // transaction failures (see `get_stack_trace`) and to detect
+        // internal out-of-gas errors during gas estimation (see
+        // `has_internal_oog`). Whether traces are also included in
+        // responses is decided separately, according to
+        // `include_call_traces`.
+        let tracing_inspector = SolidityTracingInspector::new((&config).into());
+
         let code_coverage = config
             .on_collected_coverage_fn
             .map(CodeCoverageReporter::new);
-
-        let tracing_config = TracingInspectorConfig::none()
-            .set_steps(true)
-            // Calldata and init code: without them, logs and stack traces
-            // cannot identify the called contract and function.
-            .set_record_inputs(true)
-            .set_memory_snapshots(config.record_memory)
-            .set_stack_snapshots(config.record_stack)
-            // Call traces include precompile calls, like Solidity test call traces.
-            .set_exclude_precompile_calls(false)
-            .set_record_logs(true);
 
         Self {
             bytecode_collector: ExecutedBytecodeCollector::default(),
             code_coverage,
             console_logger: ConsoleLogCollector::default(),
             mocker: Mocker::new(config.call_override.clone()),
-            // The tracing inspector must be created unconditionally: the
-            // recorded traces are needed to generate stack traces for
-            // transaction failures (see `get_stack_trace`) and to detect
-            // internal out-of-gas errors during gas estimation (see
-            // `has_internal_oog`). Whether traces are also included in
-            // responses is decided separately, according to
-            // `include_call_traces`.
-            tracing_inspector: SolidityTracingInspector::new(
-                TracingInspector::new(tracing_config),
-                config.contract_decoder,
-            ),
+            tracing_inspector,
         }
     }
 
@@ -243,13 +242,13 @@ impl EvmObserver {
         }
 
         let address_to_executed_code = bytecode_collector.collect();
-        let call_trace_arena = tracing_inspector
+        let execution_trace = tracing_inspector
             .collect(&address_to_executed_code, precompile_addresses)
             .map_err(EvmObserverCollectionError::AbiDecoding)?;
 
         Ok(EvmObservedData {
             address_to_executed_code,
-            call_trace_arena,
+            execution_trace,
             encoded_console_logs: console_logger.into_encoded_messages(),
         })
     }
@@ -274,7 +273,7 @@ impl EvmObserver {
                 .map_err(EvmObserverCollectionError::OnCollectedCoverageCallback)?;
         }
 
-        let call_trace_arena = tracing_inspector
+        let execution_trace = tracing_inspector
             .take(&address_to_executed_code, precompile_addresses)
             .map_err(EvmObserverCollectionError::AbiDecoding)?;
 
@@ -282,7 +281,7 @@ impl EvmObserver {
 
         Ok(EvmObservedData {
             address_to_executed_code,
-            call_trace_arena,
+            execution_trace,
             encoded_console_logs,
         })
     }
@@ -426,14 +425,14 @@ impl<ExecutionResultT: WithExecutionResult> ObservedExecution<ExecutionResultT> 
     /// Consumes the observed execution, returning the execution result and the
     /// call traces filtered by the observability configuration, using the
     /// EVM-level success of the execution as the success criteria.
-    pub fn into_result_and_filtered_traces(self) -> (ExecutionResultT, Option<CallTraceArena>) {
+    pub fn into_result_and_filtered_traces(self) -> (ExecutionResultT, Option<RecordedTraceArena>) {
         let is_success = self.execution_result.result().is_success();
 
-        let call_trace_arena = self
+        let execution_trace = self
             .evm_observed_data
             .into_call_traces(self.include_call_traces, is_success);
 
-        (self.execution_result, call_trace_arena)
+        (self.execution_result, execution_trace)
     }
 }
 

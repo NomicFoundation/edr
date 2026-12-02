@@ -30,13 +30,14 @@ use edr_blockchain_api::{
     BlockHashByNumber, BlockchainMetadata, GetBlockchainBlock as _, StateAtBlock as _,
 };
 use edr_blockchain_fork::ForkedBlockchainCreationError as ForkedCreationError;
-use edr_chain_config::ChainConfig;
+use edr_chain_config::{ChainConfig, ChainOverride};
 use edr_chain_spec::{
     BlockEnvConstructor as _, ChainSpec, EvmSpecId, ExecutableTransaction, HaltReasonTrait,
     TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{config::EvmConfig, result::ExecutionResult, CfgEnv};
+use edr_chain_spec_provider::ProviderChainSpec;
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
 use edr_eip8037::TransactionGasBounds;
@@ -51,7 +52,7 @@ use edr_gas_report::{GasReport, GasReportCreationError, SyncOnCollectedGasReport
 use edr_mem_pool::{account_next_nonce, MemPool, OrderedTransaction};
 use edr_precompile::PrecompileFn;
 use edr_primitives::{
-    Address, Bytecode, Bytes, HashMap, HashSet, StorageKey, B256, KECCAK_EMPTY, U256,
+    Address, Bytecode, Bytes, ChainId, HashMap, HashSet, StorageKey, B256, KECCAK_EMPTY, U256,
 };
 use edr_receipt::{log::FilterLog, ExecutionReceipt, ReceiptTrait as _};
 use edr_rpc_eth::client::{EthRpcClient, EthRpcClientForChainSpec, HeaderMap};
@@ -63,7 +64,10 @@ use edr_runtime::{
 use edr_signer::{
     public_key_to_address, FakeSign as _, RecoveryMessage, Sign as _, SignatureWithRecoveryId,
 };
-use edr_solidity::{config::IncludeTraces, contract_decoder::ContractDecoder};
+use edr_solidity::{
+    config::IncludeTraces, contract_decoder::ContractDecoder,
+    recorded_trace_arena::RecordedTraceArena,
+};
 use edr_state_api::{
     account::{Account, AccountInfo, AccountStatus},
     irregular::IrregularState,
@@ -74,7 +78,6 @@ use edr_transaction::{
     TransactionAndBlock, TransactionMut, TransactionType, TxKind,
 };
 use edr_utils::{random::RandomHashGenerator, CastArcInto};
-use foundry_evm_traces::CallTraceArena;
 use gas::gas_used_ratio;
 use indexmap::IndexMap;
 use itertools::izip;
@@ -127,14 +130,14 @@ const DEFAULT_SKIP_UNSUPPORTED_TRANSACTION_TYPES: bool = false;
 /// The result of executing an `eth_call`.
 #[derive(Clone, Debug)]
 pub struct CallResult<HaltReasonT: HaltReasonTrait> {
-    pub call_trace_arena: Option<CallTraceArena>,
+    pub execution_trace: Option<RecordedTraceArena>,
     pub execution_result: ExecutionResult<HaltReasonT>,
 }
 
 pub struct CallResultWithMetadata<HaltReasonT: HaltReasonTrait> {
     /// Mapping of contract address to executed bytecode
     pub address_to_executed_code: HashMap<Address, Bytes>,
-    pub call_trace_arena: CallTraceArena,
+    pub execution_trace: RecordedTraceArena,
     pub console_log_inputs: Vec<Bytes>,
     pub execution_result: ExecutionResult<HaltReasonT>,
     /// The set of precompile addresses that were available during execution.
@@ -145,18 +148,18 @@ impl<HaltReasonT: HaltReasonTrait> CallResultWithMetadata<HaltReasonT> {
     /// Converts into a [`CallResult`], discarding metadata.
     pub fn into_call_result(self, include_traces: IncludeTraces) -> CallResult<HaltReasonT> {
         CallResult {
-            call_trace_arena: include_traces
+            execution_trace: include_traces
                 .should_include(|| !self.execution_result.is_success())
-                .then_some(self.call_trace_arena),
+                .then_some(self.execution_trace),
             execution_result: self.execution_result,
         }
     }
 
     /// Returns the call traces if they should be included, consuming `self`.
-    pub fn into_call_traces(self, include_traces: IncludeTraces) -> Option<CallTraceArena> {
+    pub fn into_call_traces(self, include_traces: IncludeTraces) -> Option<RecordedTraceArena> {
         include_traces
             .should_include(|| !self.execution_result.is_success())
-            .then_some(self.call_trace_arena)
+            .then_some(self.execution_trace)
     }
 }
 
@@ -166,7 +169,7 @@ impl<HaltReasonT: HaltReasonTrait> From<ObservedExecution<ExecutionResultWithMet
     fn from(value: ObservedExecution<ExecutionResultWithMetadata<HaltReasonT>>) -> Self {
         Self {
             address_to_executed_code: value.evm_observed_data.address_to_executed_code,
-            call_trace_arena: value.evm_observed_data.call_trace_arena,
+            execution_trace: value.evm_observed_data.execution_trace,
             console_log_inputs: value.evm_observed_data.encoded_console_logs,
             execution_result: value.execution_result.result,
             precompile_addresses: value.execution_result.precompile_addresses,
@@ -194,7 +197,7 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
     pub fn into_hash_and_call_traces(
         self,
         include_call_traces: IncludeTraces,
-    ) -> (B256, Vec<CallTraceArena>) {
+    ) -> (B256, Vec<RecordedTraceArena>) {
         let Self {
             transaction_hash,
             mining_results,
@@ -1709,7 +1712,7 @@ where
                     execution_result,
                     transaction.kind(),
                     transaction.data().clone(),
-                    &inspector_data.call_trace_arena,
+                    inspector_data.execution_trace.as_call_trace_arena(),
                     &inspector_data.address_to_executed_code,
                 ) {
                     Ok(()) => (),
@@ -2037,7 +2040,7 @@ where
                 state: state.as_ref(),
             });
 
-            let (execution_result, call_trace_arena) =
+            let (execution_result, execution_trace) =
                 observed_execution.into_result_and_filtered_traces();
 
             let geth_trace = debug_inspector
@@ -2052,7 +2055,7 @@ where
 
             Ok(DebugTraceResultWithCallTraces {
                 result: geth_trace,
-                call_trace_arenas: call_trace_arena.into_iter().collect(),
+                execution_traces: execution_trace.into_iter().collect(),
             })
         })?
     }
@@ -2455,14 +2458,14 @@ where
                 &call_result.execution_result,
                 None,
                 &call_result.address_to_executed_code,
-                &call_result.call_trace_arena,
+                &call_result.execution_trace,
                 self.contract_decoder.as_ref(),
             )
         {
             return Err(ProviderError::TransactionFailed(Box::new(
                 TransactionFailureWithCallTraces {
                     failure,
-                    call_trace_arenas: call_result
+                    execution_traces: call_result
                         .into_call_traces(self.observability.include_call_traces)
                         .into_iter()
                         .collect(),
@@ -2537,7 +2540,10 @@ where
                     observed_execution.result(),
                     kind,
                     input.clone(),
-                    &observed_execution.evm_observed_data.call_trace_arena,
+                    observed_execution
+                        .evm_observed_data
+                        .execution_trace
+                        .as_call_trace_arena(),
                     &observed_execution.evm_observed_data.address_to_executed_code,
                 ) {
                     Ok(report) => report,
@@ -2891,8 +2897,8 @@ where
     ) -> Result<EstimateGasResult, ProviderErrorForChainSpec<ChainSpecT>> {
         let cfg_env = self.create_evm_config_at_block_spec(block_spec)?;
         // Minimum gas cost that is required for transaction to be included in
-        // a block
-        let spec_id = self.evm_spec_id();
+        // the target block, under that block's hardfork
+        let spec_id: EvmSpecId = cfg_env.spec.clone().into();
         let minimum_cost = transaction::calculate_initial_tx_gas_for_tx(
             &transaction,
             spec_id,
@@ -2953,6 +2959,32 @@ struct BlockchainAndState<ChainSpecT: BlockChainSpec> {
     next_block_base_fee_per_gas: Option<u128>,
 }
 
+/// Returns the chain spec's configs with `chain_overrides` applied.
+fn chain_configs_with_overrides<ChainSpecT: ProviderChainSpec>(
+    config: &ProviderConfig<ChainSpecT::ProtocolHardfork>,
+    chain_overrides: &HashMap<ChainId, ChainOverride<ChainSpecT::ProtocolHardfork>>,
+) -> HashMap<ChainId, ChainConfig<ChainSpecT::ProtocolHardfork>> {
+    let mut chain_configs = ChainSpecT::chain_configs().clone();
+    for (chain_id, chain_override) in chain_overrides {
+        chain_configs
+            .entry(*chain_id)
+            .and_modify(|chain_config| chain_config.apply_override(chain_override))
+            .or_insert_with(|| ChainConfig {
+                name: chain_override.name.clone(),
+                hardfork_activations: chain_override
+                    .hardfork_activation_overrides
+                    .clone()
+                    .unwrap_or_default(),
+                base_fee_params: config
+                    .base_fee_params
+                    .clone()
+                    .unwrap_or_else(|| ChainSpecT::default_base_fee_params().clone()),
+                bpo_hardfork_schedule: None,
+            });
+    }
+    chain_configs
+}
+
 fn create_forked_blockchain_and_state<
     ChainSpecT: SyncProviderSpec<TimerT>,
     TimerT: Clone + TimeSinceEpoch,
@@ -2984,48 +3016,14 @@ fn create_forked_blockchain_and_state<
         http_headers.clone(),
     )?);
 
-    let mut chain_configs = ChainSpecT::chain_configs().clone();
-    for (chain_id, chain_override) in fork_config.chain_overrides.iter() {
-        chain_configs
-            .entry(*chain_id)
-            .and_modify(|chain_config| chain_config.apply_override(chain_override))
-            .or_insert_with(|| ChainConfig {
-                name: chain_override.name.clone(),
-                hardfork_activations: chain_override
-                    .hardfork_activation_overrides
-                    .clone()
-                    .unwrap_or_default(),
-                base_fee_params: config
-                    .base_fee_params
-                    .clone()
-                    .unwrap_or_else(|| ChainSpecT::default_base_fee_params().clone()),
-                bpo_hardfork_schedule: None,
-            });
-    }
-
-    let scheduled_blob_params = chain_configs
-        .get(&config.chain_id)
-        .and_then(|chain_config| chain_config.bpo_hardfork_schedule.clone());
-
-    let base_fee_params = config.base_fee_params.clone().unwrap_or_else(|| {
-        chain_configs.get(&config.chain_id).cloned().map_or_else(
-            || ChainSpecT::default_base_fee_params().clone(),
-            |chain_config| chain_config.base_fee_params,
-        )
-    });
-
-    let block_config = BlockConfig {
-        base_fee_params,
-        default_difficulty_fn: ChainSpecT::default_block_difficulty,
-        hardfork: config.hardfork.clone(),
-        scheduled_blob_params,
-    };
+    let chain_configs =
+        chain_configs_with_overrides::<ChainSpecT>(config, &fork_config.chain_overrides);
 
     let (blockchain, mut irregular_state) = tokio::task::block_in_place(
         || -> Result<_, ForkedCreationError<ChainSpecT::ProtocolHardfork>> {
             let mut irregular_state = IrregularState::default();
             let blockchain = runtime.block_on(ForkedBlockchainForChainSpec::<ChainSpecT>::new(
-                block_config.hardfork.clone(),
+                config.hardfork.clone(),
                 runtime.clone(),
                 rpc_client.clone(),
                 &mut irregular_state,
@@ -3038,6 +3036,8 @@ fn create_forked_blockchain_and_state<
             Ok((blockchain, irregular_state))
         },
     )?;
+
+    let block_config = block_config::<ChainSpecT>(config, blockchain.remote_chain_config());
 
     let fork_block_number = blockchain.last_block_number();
 
@@ -3169,6 +3169,30 @@ fn create_forked_blockchain_and_state<
     })
 }
 
+/// Builds the config for new blocks, following the protocol parameters of
+/// `chain_config`, if any.
+fn block_config<ChainSpecT: ProviderChainSpec>(
+    config: &ProviderConfig<ChainSpecT::ProtocolHardfork>,
+    chain_config: Option<&ChainConfig<ChainSpecT::ProtocolHardfork>>,
+) -> BlockConfig<ChainSpecT::ProtocolHardfork> {
+    let base_fee_params = config.base_fee_params.clone().unwrap_or_else(|| {
+        chain_config.map_or_else(
+            || ChainSpecT::default_base_fee_params().clone(),
+            |chain_config| chain_config.base_fee_params.clone(),
+        )
+    });
+
+    let scheduled_blob_params =
+        chain_config.and_then(|chain_config| chain_config.bpo_hardfork_schedule.clone());
+
+    BlockConfig {
+        base_fee_params,
+        default_difficulty_fn: ChainSpecT::default_block_difficulty,
+        hardfork: config.hardfork.clone(),
+        scheduled_blob_params,
+    }
+}
+
 fn create_local_blockchain_and_state<
     ChainSpecT: SyncProviderSpec<TimerT>,
     TimerT: Clone + TimeSinceEpoch,
@@ -3213,24 +3237,8 @@ fn create_local_blockchain_and_state<
         })
         .collect();
 
-    let base_fee_params = config.base_fee_params.as_ref().unwrap_or_else(|| {
-        ChainSpecT::chain_configs()
-            .get(&config.chain_id)
-            .map_or_else(ChainSpecT::default_base_fee_params, |chain_config| {
-                &chain_config.base_fee_params
-            })
-    });
-
-    let scheduled_blob_params = ChainSpecT::chain_configs()
-        .get(&config.chain_id)
-        .and_then(|config| config.bpo_hardfork_schedule.clone());
-
-    let block_config = BlockConfig {
-        base_fee_params: base_fee_params.clone(),
-        default_difficulty_fn: ChainSpecT::default_block_difficulty,
-        hardfork: config.hardfork.clone(),
-        scheduled_blob_params,
-    };
+    let block_config =
+        block_config::<ChainSpecT>(config, ChainSpecT::chain_configs().get(&config.chain_id));
 
     let genesis_diff = StateDiff::from(genesis_state);
     let genesis_timestamp = if let Some(initial_time) = local_config.genesis_block_time {
@@ -3828,7 +3836,8 @@ mod tests {
 
             let has_nested_inner_frame = observed
                 .evm_observed_data
-                .call_trace_arena
+                .execution_trace
+                .as_call_trace_arena()
                 .nodes()
                 .iter()
                 .any(|node| {

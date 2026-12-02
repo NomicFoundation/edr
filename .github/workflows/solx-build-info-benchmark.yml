@@ -34,7 +34,7 @@ jobs:
       RUSTFLAGS: -Dwarnings
       # Must match the `gungraun` dev-dependency of edr_solidity.
       # renovate: datasource=crate depName=gungraun-runner
-      GUNGRAUN_RUNNER_VERSION: "0.19.4"
+      GUNGRAUN_RUNNER_VERSION: "0.20.0"
       # renovate: datasource=deb depName=valgrind
       VALGRIND_VERSION: "1:3.22.0-0ubuntu3"
     steps:
@@ -48,7 +48,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends "valgrind=$VALGRIND_VERSION"
-      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: gungraun-runner@${{ env.GUNGRAUN_RUNNER_VERSION }}
 

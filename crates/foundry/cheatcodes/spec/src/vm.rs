@@ -479,6 +479,20 @@ interface Vm {
     #[cheatcode(group = Evm, safety = Safe)]
     function getBlockNumber() external view returns (uint256 height);
 
+    /// Sets `block.slotnum` without changing the block number or timestamp.
+    /// Not available on EVM versions before Amsterdam.
+    /// If used on unsupported EVM versions it will revert.
+    #[cheatcode(group = Evm, safety = Unsafe)]
+    function rollSlot(uint64 newSlotNumber) external;
+
+    /// Gets the current `block.slotnum`.
+    /// Use this instead of `block.slotnum` after `vm.rollSlot`, as the compiler assumes
+    /// `block.slotnum` is constant across a transaction and may optimize repeated reads away.
+    /// Not available on EVM versions before Amsterdam.
+    /// If used on unsupported EVM versions it will revert.
+    #[cheatcode(group = Evm, safety = Safe)]
+    function getSlotNumber() external view returns (uint64 slotNumber);
+
     /// Sets `tx.gasprice`.
     #[cheatcode(group = Evm, safety = Unsafe)]
     function txGasPrice(uint256 newGasPrice) external;
@@ -560,6 +574,10 @@ interface Vm {
     /// Utility cheatcode to mark specific storage slot as cold, simulating no prior read.
     #[cheatcode(group = Evm, safety = Unsafe)]
     function coolSlot(address target, bytes32 slot) external;
+
+    /// Returns true if isolated test execution is enabled.
+    #[cheatcode(group = Evm, safety = Safe)]
+    function isIsolateMode() external view returns (bool result);
 
     // -------- Call Manipulation --------
     // --- Mocks ---
@@ -2573,8 +2591,9 @@ interface Vm {
     /// Generates the hash of the canonical EIP-712 type representation.
     ///
     /// Supports 2 different inputs:
-    ///  1. Name of a primary type previously declared via the
-    ///     `eip712CanonicalTypes` runner configuration.
+    ///  1. Name of a struct type, declared in the running test contract's
+    ///     Solidity source or one of its imports. These are parsed once, when
+    ///     the test run starts.
     ///
     ///  2. String representation of the type (i.e. "Foo(Bar bar) Bar(uint256 baz)").
     ///     Note: the cheatcode will use the canonical type even if the input is malformed
@@ -2585,8 +2604,9 @@ interface Vm {
     /// Generates the struct hash of the canonical EIP-712 type representation and its abi-encoded data.
     ///
     /// Supports 2 different inputs:
-    ///  1. Name of a primary type previously declared via the
-    ///     `eip712CanonicalTypes` runner configuration
+    ///  1. Name of a struct type, declared in the running test contract's
+    ///     Solidity source or one of its imports. These are parsed once, when
+    ///     the test run starts.
     ///
     ///  2. String representation of the type (i.e. "Foo(Bar bar) Bar(uint256 baz)").
     ///     Note: the cheatcode will use the canonical type even if the input is malformed

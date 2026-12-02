@@ -6,8 +6,11 @@ import {
   TestContext,
 } from "./testContext.js";
 import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { existsSync } from "node:fs";
 import {
+  BaseCounterExample,
   EdrContext,
   FuzzTestKind,
   InvariantTestKind,
@@ -58,6 +61,68 @@ describe("Fuzz and invariant testing", function () {
 
     // The fuzz failure directory should now be created
     assert.ok(existsSync(failureDir));
+  });
+
+  it("FailingFuzz persists and replays its counterexample", async function () {
+    const failureDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "edr-fuzz-failures-")
+    );
+    try {
+      const testContracts = testContext.matchingTest("OverflowTest");
+      const config = {
+        ...testContext.defaultConfig(testContracts),
+        fuzz: { failurePersistDir: failureDir, workers: 1 },
+      };
+      const run = async () => {
+        const [, results] = await runAllSolidityTests(
+          testContext.edrContext,
+          L1_CHAIN_TYPE,
+          testContext.artifacts,
+          testContracts,
+          testContext.tracingConfig,
+          config
+        );
+        const testResult = results[0].testResults[0];
+        assert.equal(testResult.status, "Failure");
+        return testResult;
+      };
+
+      await run();
+      const failureFile = path.join(
+        failureDir,
+        "failures",
+        "OverflowTest",
+        "testFuzzAddWithOverflow"
+      );
+      assert.ok(existsSync(failureFile));
+
+      // Replace the persisted input with one fuzzing would not produce, so that
+      // getting it back shows the second run replays the file.
+      const half = "8".padEnd(64, "0");
+      const counterexample = JSON.parse(await fs.readFile(failureFile, "utf8"));
+      const selector = counterexample.calldata.slice(0, 10);
+      counterexample.calldata = `${selector}${half}${half}`;
+      await fs.writeFile(failureFile, JSON.stringify(counterexample));
+
+      const replayed = await run();
+      // Only the persisted input runs, and it fails, so no case passes.
+      assert.equal((replayed.kind as FuzzTestKind).runs, 0n);
+      assert.equal(
+        Buffer.from(
+          (replayed.counterexample as BaseCounterExample).calldata
+        ).toString("hex"),
+        counterexample.calldata.slice(2)
+      );
+    } finally {
+      await fs.rm(failureDir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects zero fuzz workers", async function () {
+    await assert.rejects(
+      testContext.runTestsWithStats("OverflowTest", { fuzz: { workers: 0 } }),
+      /`workers` must be at least 1/
+    );
   });
 
   it("ImpureFuzzSetup", async function () {
@@ -135,14 +200,17 @@ describe("Fuzz and invariant testing", function () {
     // The invariant failure directory should not be created if we don't set the directory
     assert.ok(!existsSync(failureDir));
 
+    const failingInvariantTestContracts = testContext.matchingTest(
+      "FailingInvariantTest"
+    );
     const [, results2] = await runAllSolidityTests(
       testContext.edrContext,
       L1_CHAIN_TYPE,
       testContext.artifacts,
-      testContext.matchingTest("FailingInvariantTest"),
+      failingInvariantTestContracts,
       testContext.tracingConfig,
       {
-        ...testContext.defaultConfig(),
+        ...testContext.defaultConfig(failingInvariantTestContracts),
         invariant: {
           ...invariantConfig,
           failurePersistDir: failureDir,
@@ -176,10 +244,10 @@ describe("Fuzz and invariant testing", function () {
       testContext.edrContext,
       L1_CHAIN_TYPE,
       testContext.artifacts,
-      testContext.matchingTest("FailingInvariantTest"),
+      failingInvariantTestContracts,
       testContext.tracingConfig,
       {
-        ...testContext.defaultConfig(),
+        ...testContext.defaultConfig(failingInvariantTestContracts),
         invariant: {
           ...invariantConfig,
           failurePersistDir: failureDir,
@@ -289,7 +357,7 @@ describe("Fuzz and invariant testing", function () {
       [originalTestArtifact!.id],
       testContext.tracingConfig,
       {
-        ...testContext.defaultConfig(),
+        ...testContext.defaultConfig([originalTestArtifact!.id]),
         invariant: {
           ...invariantConfig,
           failurePersistDir: failureDir,
@@ -327,7 +395,7 @@ describe("Fuzz and invariant testing", function () {
       [originalTestArtifact!.id],
       testContext.tracingConfig,
       {
-        ...testContext.defaultConfig(),
+        ...testContext.defaultConfig([originalTestArtifact!.id]),
         invariant: {
           ...invariantConfig,
           failurePersistDir: failureDir,
@@ -499,7 +567,7 @@ describe("Fuzz and invariant testing", function () {
 
     const fuzzConfig = {
       runs: GLOBAL_RUNS,
-      maxTestRejects: 0,
+      maxTestRejects: 1,
     };
 
     // Per-function overrides come from inline `forge-config:` directives in
@@ -516,7 +584,7 @@ describe("Fuzz and invariant testing", function () {
 
     assert.equal(
       result.stackTraces.get("testFuzz_NoOverrideRejects(uint256)")?.reason,
-      "`vm.assume` rejected too many inputs (0 allowed)"
+      "`vm.assume` rejected too many inputs (1 allowed)"
     );
 
     assert.equal(
@@ -633,7 +701,7 @@ describe("Fuzz and invariant testing", function () {
       const result = await testContext.runTestsWithStats(
         "InlineConfigProfilesTest",
         {
-          fuzz: { runs: GLOBAL_RUNS, maxTestRejects: 0 },
+          fuzz: { runs: GLOBAL_RUNS },
           testProfile,
           declaredTestProfiles: ["default", "ci"],
         }
