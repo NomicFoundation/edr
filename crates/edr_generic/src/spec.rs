@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use edr_block_api::{sync::SyncBlock, GenesisBlockFactory, GenesisBlockOptions};
-use edr_block_header::{blob_params_for_hardfork, BlockConfig, BlockHeader, HeaderAndEvmSpec};
+use edr_block_header::{BlockConfig, BlockHeader, HeaderAndEvmSpec};
 use edr_block_local::EthLocalBlock;
 use edr_block_remote::FetchRemoteReceiptError;
 use edr_chain_config::ChainConfig;
@@ -29,7 +29,7 @@ use edr_chain_spec_rpc::{RpcBlockChainSpec, RpcChainSpec};
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
 use edr_primitives::{Address, Bytes, HashMap, B256, U256};
-use edr_protocol::blob::blob_excess_gas_and_price;
+use edr_protocol::blob::{blob_excess_gas_and_price, blob_params_for_hardfork};
 use edr_provider::{time::TimeSinceEpoch, ProviderSpec, TransactionFailureReason};
 use edr_receipt::{log::FilterLog, ExecutionReceiptChainSpec};
 use edr_state_api::StateDiff;
