@@ -329,9 +329,9 @@ You can use them by running Hardhat Network with 'hardfork' {minimum_hardfork:?}
     })
 }
 
-/// Validates a transaction before it's sent or run. Rejects contract creations
-/// without data, then applies the protocol's intrinsic gas rule. `None`
-/// disables the EIP-7825 check on execution gas.
+/// Validates a transaction before it's sent or run.
+///
+/// `None` disables the EIP-7825 check on execution gas.
 pub(crate) fn validate_transaction<TransactionT: Transaction>(
     transaction: TransactionT,
     spec_id: EvmSpecId,
