@@ -1,9 +1,10 @@
+//! Rules a transaction must satisfy before execution.
+
 use edr_chain_spec::{EvmSpecId, EvmTransactionValidationError, Transaction};
 use revm_handler::validation::validate_initial_tx_gas;
 use revm_interpreter::gas::calculate_initial_tx_gas_for_tx;
 
-/// Returns the gas a transaction is charged before execution under the
-/// provided hardfork.
+/// Returns the gas a transaction is charged before execution.
 pub fn intrinsic_gas(transaction: &impl Transaction, spec_id: EvmSpecId) -> u64 {
     calculate_initial_tx_gas_for_tx(
         transaction,
@@ -13,8 +14,7 @@ pub fn intrinsic_gas(transaction: &impl Transaction, spec_id: EvmSpecId) -> u64 
     .initial_total_gas()
 }
 
-/// The transaction's gas limit doesn't cover the gas charged before
-/// execution.
+/// The gas limit doesn't cover the intrinsic gas or the calldata floor.
 #[derive(Debug, thiserror::Error)]
 pub enum IntrinsicGasError {
     /// Transaction gas limit is insufficient for gas floor.
@@ -35,9 +35,10 @@ pub enum IntrinsicGasError {
     },
 }
 
-/// Validates that the transaction's gas limit covers its intrinsic gas and
-/// calldata floor under the provided hardfork. `None` disables the EIP-7825
-/// check on execution gas.
+/// Validates that the gas limit covers the intrinsic gas and the calldata
+/// floor.
+///
+/// `None` disables the EIP-7825 check on execution gas.
 pub fn validate_intrinsic_gas(
     transaction: &impl Transaction,
     spec_id: EvmSpecId,

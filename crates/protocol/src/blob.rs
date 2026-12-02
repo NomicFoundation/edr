@@ -1,9 +1,10 @@
+//! Blob gas parameters and pricing.
+
 use alloy_eips::eip7840::BlobParams;
 use edr_chain_spec::{BlobExcessGasAndPrice, EvmSpecId};
 use edr_eip7892::ScheduledBlobParams;
 
-/// Returns the excess blob gas together with the blob gas price it implies
-/// under the provided blob parameters.
+/// Returns the excess blob gas together with the blob gas price it implies.
 pub fn blob_excess_gas_and_price(
     excess_blob_gas: u64,
     blob_params: &BlobParams,
@@ -17,8 +18,9 @@ pub fn blob_excess_gas_and_price(
     )
 }
 
-/// Returns the blob parameters in effect at the provided hardfork and
-/// timestamp, including scheduled blob-parameter-only hardforks from Osaka.
+/// Returns the blob parameters in effect at the given hardfork and timestamp.
+///
+/// Scheduled blob parameters only apply from Osaka.
 pub fn blob_params_for_hardfork(
     evm_spec_id: EvmSpecId,
     timestamp: u64,
