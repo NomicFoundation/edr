@@ -9,9 +9,9 @@ use edr_chain_l1::{
 use edr_chain_spec::EvmSpecId;
 use edr_eth::BlockSpec;
 use edr_primitives::{address, Address, Bytes, U256};
+use edr_protocol::transaction::intrinsic_gas;
 use edr_provider::{MethodInvocation, Provider, ProviderRequest};
 use edr_rpc_eth::{AccountOverrideOptions, StateOverrideOptions};
-use edr_runtime::transaction::calculate_initial_tx_gas_for_tx;
 use edr_test_utils::bytecode::{opcode::GAS, BytecodeBuilder};
 use edr_transaction::TxKind;
 
@@ -41,7 +41,6 @@ pub fn deploy_gas_reporter(provider: &Provider<L1ChainSpec>) -> anyhow::Result<(
 /// Returns the intrinsic gas of a call from `CALLER` to the gas reporter in
 /// `hardfork`.
 fn reporter_call_intrinsic_gas(hardfork: edr_chain_l1::Hardfork) -> u64 {
-    let spec_id = EvmSpecId::from(hardfork);
     // Intrinsic gas ignores the nonce, gas price and gas limit.
     let transaction: L1SignedTransaction = Legacy {
         nonce: 0,
@@ -54,12 +53,7 @@ fn reporter_call_intrinsic_gas(hardfork: edr_chain_l1::Hardfork) -> u64 {
     .fake_sign(CALLER)
     .into();
 
-    calculate_initial_tx_gas_for_tx(
-        &transaction,
-        spec_id,
-        edr_eip2780::transaction_intrinsic_gas_info_for_hardfork(&transaction, spec_id),
-    )
-    .initial_total_gas()
+    intrinsic_gas(&transaction, EvmSpecId::from(hardfork))
 }
 
 /// Calls the gas reporter without a `gas` value and returns the gas limit

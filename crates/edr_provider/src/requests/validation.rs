@@ -1,11 +1,16 @@
 use edr_chain_l1::rpc::{call::L1CallRequest, TransactionRequest};
-use edr_chain_spec::{EvmSpecId, ExecutableTransaction};
+use edr_chain_spec::{EvmSpecId, ExecutableTransaction, Transaction};
 use edr_eth::{Blob, BlockSpec, BlockTag, PreEip1898BlockSpec};
 use edr_primitives::{eip3860, eip7954, Address, Bytes, B256};
+use edr_protocol::transaction::validate_intrinsic_gas;
+use edr_transaction::TxKind;
 
 use crate::{
-    data::ProviderData, error::ProviderErrorForChainSpec, spec::HardforkValidationData,
-    time::TimeSinceEpoch, ProviderError, ProviderSpec, SyncProviderSpec,
+    data::ProviderData,
+    error::{ProviderErrorForChainSpec, TransactionCreationError},
+    spec::HardforkValidationData,
+    time::TimeSinceEpoch,
+    ProviderError, ProviderSpec, SyncProviderSpec,
 };
 
 impl HardforkValidationData for TransactionRequest {
@@ -322,6 +327,23 @@ You can use them by running Hardhat Network with 'hardfork' {minimum_hardfork:?}
             err => err,
         }
     })
+}
+
+/// Validates a transaction before it's sent or run. Rejects contract creations
+/// without data, then applies the protocol's intrinsic gas rule. `None`
+/// disables the EIP-7825 check on execution gas.
+pub(crate) fn validate_transaction<TransactionT: Transaction>(
+    transaction: TransactionT,
+    spec_id: EvmSpecId,
+    transaction_execution_gas_bound: Option<u64>,
+) -> Result<TransactionT, TransactionCreationError> {
+    if transaction.kind() == TxKind::Create && transaction.input().is_empty() {
+        return Err(TransactionCreationError::ContractMissingData);
+    }
+
+    validate_intrinsic_gas(&transaction, spec_id, transaction_execution_gas_bound)?;
+
+    Ok(transaction)
 }
 
 /// Validates the init code size of a deployment transaction against the
@@ -770,5 +792,66 @@ mod tests {
             max_initcode_size_for_hardfork(EvmSpecId::AMSTERDAM),
             Some(eip7954::MAX_INITCODE_SIZE)
         );
+    }
+
+    mod validate_transaction {
+        use super::*;
+
+        #[test]
+        fn rejects_contract_creation_without_data() {
+            let caller = Address::random();
+
+            let request = edr_chain_l1::request::Eip155 {
+                nonce: 0,
+                gas_price: 0,
+                gas_limit: 30_000,
+                kind: TxKind::Create,
+                value: U256::ZERO,
+                input: Bytes::new(),
+                chain_id: 123,
+            };
+
+            let transaction = request.fake_sign(caller);
+            let transaction = edr_chain_l1::L1SignedTransaction::from(transaction);
+
+            let result = validate_transaction(transaction, EvmSpecId::BERLIN, None);
+
+            assert!(matches!(
+                result,
+                Err(TransactionCreationError::ContractMissingData)
+            ));
+
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                "Contract creation without any data provided"
+            );
+        }
+
+        #[test]
+        fn reports_insufficient_intrinsic_gas_with_the_protocol_message() {
+            const TOO_LOW_GAS_LIMIT: u64 = 100;
+
+            let caller = Address::random();
+
+            let request = edr_chain_l1::request::Eip155 {
+                nonce: 0,
+                gas_price: 0,
+                gas_limit: TOO_LOW_GAS_LIMIT,
+                kind: TxKind::Call(caller),
+                value: U256::ZERO,
+                input: Bytes::new(),
+                chain_id: 123,
+            };
+
+            let transaction = request.fake_sign(caller);
+            let transaction = edr_chain_l1::L1SignedTransaction::from(transaction);
+
+            let result = validate_transaction(transaction, EvmSpecId::BERLIN, None);
+
+            assert_eq!(
+                result.unwrap_err().to_string(),
+                format!("Transaction requires at least 21000 gas but got {TOO_LOW_GAS_LIMIT}")
+            );
+        }
     }
 }

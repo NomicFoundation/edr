@@ -3,14 +3,14 @@
 
 use edr_chain_spec::EvmSpecId;
 use edr_primitives::{Address, Bytes, U256};
-use edr_runtime::transaction;
+use edr_protocol::transaction::{validate_intrinsic_gas, IntrinsicGasError};
 use edr_transaction::TxKind;
 
 /// Creates a dummy EIP-155 transaction.
 pub fn dummy_eip155_transaction(
     caller: Address,
     nonce: u64,
-) -> Result<edr_chain_l1::L1SignedTransaction, transaction::CreationError> {
+) -> Result<edr_chain_l1::L1SignedTransaction, IntrinsicGasError> {
     dummy_eip155_transaction_with_price(caller, nonce, 0)
 }
 
@@ -19,7 +19,7 @@ pub fn dummy_eip155_transaction_with_price(
     caller: Address,
     nonce: u64,
     gas_price: u128,
-) -> Result<edr_chain_l1::L1SignedTransaction, transaction::CreationError> {
+) -> Result<edr_chain_l1::L1SignedTransaction, IntrinsicGasError> {
     dummy_eip155_transaction_with_price_and_limit(caller, nonce, gas_price, 30_000)
 }
 
@@ -28,7 +28,7 @@ pub fn dummy_eip155_transaction_with_limit(
     caller: Address,
     nonce: u64,
     gas_limit: u64,
-) -> Result<edr_chain_l1::L1SignedTransaction, transaction::CreationError> {
+) -> Result<edr_chain_l1::L1SignedTransaction, IntrinsicGasError> {
     dummy_eip155_transaction_with_price_and_limit(caller, nonce, 0, gas_limit)
 }
 
@@ -37,7 +37,7 @@ fn dummy_eip155_transaction_with_price_and_limit(
     nonce: u64,
     gas_price: u128,
     gas_limit: u64,
-) -> Result<edr_chain_l1::L1SignedTransaction, transaction::CreationError> {
+) -> Result<edr_chain_l1::L1SignedTransaction, IntrinsicGasError> {
     dummy_eip155_transaction_with_price_limit_and_value(
         caller,
         nonce,
@@ -55,7 +55,7 @@ pub fn dummy_eip155_transaction_with_price_limit_and_value(
     gas_price: u128,
     gas_limit: u64,
     value: U256,
-) -> Result<edr_chain_l1::L1SignedTransaction, transaction::CreationError> {
+) -> Result<edr_chain_l1::L1SignedTransaction, IntrinsicGasError> {
     let from = Address::random();
     let request = edr_chain_l1::request::Eip155 {
         nonce,
@@ -69,7 +69,9 @@ pub fn dummy_eip155_transaction_with_price_limit_and_value(
     let transaction = request.fake_sign(caller);
     let transaction = edr_chain_l1::L1SignedTransaction::from(transaction);
 
-    transaction::validate(transaction, EvmSpecId::default(), None)
+    validate_intrinsic_gas(&transaction, EvmSpecId::default(), None)?;
+
+    Ok(transaction)
 }
 
 /// Creates a dummy EIP-1559 transaction with the provided max fee and max
@@ -79,7 +81,7 @@ pub fn dummy_eip1559_transaction(
     nonce: u64,
     max_fee_per_gas: u128,
     max_priority_fee_per_gas: u128,
-) -> Result<edr_chain_l1::L1SignedTransaction, transaction::CreationError> {
+) -> Result<edr_chain_l1::L1SignedTransaction, IntrinsicGasError> {
     let from = Address::random();
     let request = edr_chain_l1::request::Eip1559 {
         chain_id: 123,
@@ -95,5 +97,7 @@ pub fn dummy_eip1559_transaction(
     let transaction = request.fake_sign(caller);
     let transaction = edr_chain_l1::L1SignedTransaction::from(transaction);
 
-    transaction::validate(transaction, EvmSpecId::default(), None)
+    validate_intrinsic_gas(&transaction, EvmSpecId::default(), None)?;
+
+    Ok(transaction)
 }
