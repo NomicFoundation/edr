@@ -14,7 +14,8 @@ pub fn intrinsic_gas(transaction: &impl Transaction, spec_id: EvmSpecId) -> u64 
     .initial_total_gas()
 }
 
-/// The gas limit doesn't cover the intrinsic gas or the calldata floor.
+/// The gas limit, or from Amsterdam the EIP-7825 cap, doesn't cover the
+/// intrinsic gas or the calldata floor.
 #[derive(Debug, thiserror::Error)]
 pub enum IntrinsicGasError {
     /// Transaction gas limit is insufficient for gas floor.
@@ -22,7 +23,8 @@ pub enum IntrinsicGasError {
     GasFloorTooHigh {
         /// The gas floor of the transaction
         gas_floor: u64,
-        /// The gas limit of the transaction
+        /// The gas limit of the transaction, or the EIP-7825 cap when the floor
+        /// exceeds it
         gas_limit: u64,
     },
     /// Transaction gas limit is insufficient to afford initial gas cost.

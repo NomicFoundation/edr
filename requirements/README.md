@@ -12,9 +12,7 @@ One file per user-facing surface or cross-cutting concept. Paths mirror how user
 requirements/
 ├── README.md                  # this file: format and conventions
 ├── concepts/<concept>.md      # behavior shared by several surfaces
-└── rpc/
-    ├── <method>.md            # one file per JSON-RPC method
-    └── request/<topic>.md     # rules shared by several methods, e.g. request validation
+└── rpc/<method>.md            # one file per JSON-RPC method
 ```
 
 Add new top-level folders as needed (for example `solidity-tests/`, `napi/`, `chains/op/`). Prefer extending an existing file over creating a new one; split a file when it passes about 500 lines or no longer reads as one topic.

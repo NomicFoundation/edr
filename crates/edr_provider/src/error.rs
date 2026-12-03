@@ -48,7 +48,7 @@ pub enum TransactionCreationError {
     /// Creating contract without any data.
     #[error("Contract creation without any data provided")]
     ContractMissingData,
-    /// The gas limit doesn't cover the intrinsic gas.
+    /// The transaction doesn't meet the protocol's intrinsic gas rule.
     #[error(transparent)]
     IntrinsicGas(#[from] IntrinsicGasError),
 }
