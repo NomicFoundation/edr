@@ -2,13 +2,14 @@ use edr_chain_spec::{EvmSpecId, TransactionValidation};
 use edr_eth::BlockSpec;
 use edr_primitives::Bytes;
 use edr_rpc_eth::StateOverrideOptions;
-use edr_runtime::{overrides::StateOverrides, transaction};
+use edr_runtime::overrides::StateOverrides;
 use edr_signer::FakeSign as _;
 use edr_solidity::recorded_trace_arena::RecordedTraceArena;
 
 use crate::{
     data::ProviderData,
     error::ProviderErrorForChainSpec,
+    requests::validation::validate_transaction,
     spec::{CallContext, FromRpcType, MaybeSender as _, SyncProviderSpec},
     time::TimeSinceEpoch,
     ProviderError,
@@ -78,6 +79,6 @@ pub(crate) fn resolve_call_request<
 
     let evm_spec_id: EvmSpecId = data.hardfork_at_block_spec(block_spec)?.into();
     let execution_gas_bound = data.transaction_execution_gas_bound_at_hardfork(evm_spec_id);
-    transaction::validate(transaction, evm_spec_id, execution_gas_bound)
+    validate_transaction(transaction, evm_spec_id, execution_gas_bound)
         .map_err(ProviderError::TransactionCreationError)
 }

@@ -41,8 +41,8 @@ pub use self::{
     data::{CallResult, CallResultWithMetadata, ProviderData},
     debug_trace::DebugTraceError,
     error::{
-        EstimateGasFailure, ProviderError, ProviderErrorForChainSpec, TransactionFailure,
-        TransactionFailureReason,
+        EstimateGasFailure, ProviderError, ProviderErrorForChainSpec, TransactionCreationError,
+        TransactionFailure, TransactionFailureReason,
     },
     logger::{Logger, NoopLogger, SyncLogger},
     mock::{CallOverrideResult, SyncCallOverride},

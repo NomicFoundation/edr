@@ -6,7 +6,6 @@ use edr_chain_spec::{ExecutableTransaction as _, TransactionValidation};
 use edr_chain_spec_rpc::RpcTypeFrom as _;
 use edr_eth::PreEip1898BlockSpec;
 use edr_primitives::{Bytes, B256, U256};
-use edr_runtime::transaction;
 use edr_transaction::{
     request::TransactionRequestAndSender, BlockDataForTransaction, IsEip155, IsEip4844,
     TransactionAndBlock, TransactionType, INVALID_TX_TYPE_ERROR_MESSAGE,
@@ -17,7 +16,7 @@ use crate::{
     data::ProviderData,
     error::{ProviderErrorForChainSpec, TransactionFailureWithCallTraces},
     requests::validation::{
-        validate_max_initcode_size, validate_post_merge_block_tags,
+        validate_max_initcode_size, validate_post_merge_block_tags, validate_transaction,
         validate_transaction_and_call_request,
     },
     spec::{FromRpcType, Sender as _, SyncProviderSpec, TransactionContext},
@@ -209,7 +208,7 @@ pub fn handle_send_raw_transaction_request<
     validate_send_raw_transaction_request(data, &pooled_transaction)?;
     let signed_transaction = pooled_transaction.into();
 
-    let signed_transaction = transaction::validate(
+    let signed_transaction = validate_transaction(
         signed_transaction,
         data.evm_spec_id(),
         data.transaction_execution_gas_bound(),
@@ -404,7 +403,7 @@ mod tests {
             })
             .fake_sign(impersonated_account);
 
-        let transaction = transaction::validate(
+        let transaction = validate_transaction(
             transaction,
             fixture.provider_data.evm_spec_id(),
             fixture.provider_data.transaction_execution_gas_bound(),
