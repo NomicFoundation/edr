@@ -2671,6 +2671,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_evm",
  "edr_database_components",
+ "edr_observability",
  "edr_primitives",
  "edr_state_api",
  "revm-precompile",
@@ -2727,8 +2728,8 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
- "edr_database_components",
  "edr_mem_pool",
+ "edr_observability",
  "edr_primitives",
  "edr_signer",
  "edr_state_api",
@@ -2922,10 +2923,12 @@ dependencies = [
  "edr_block_header",
  "edr_block_local",
  "edr_block_remote",
+ "edr_blockchain_api",
  "edr_chain_config",
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
@@ -2935,6 +2938,7 @@ dependencies = [
  "edr_eip7702",
  "edr_eip7892",
  "edr_evm",
+ "edr_observability",
  "edr_precompile",
  "edr_primitives",
  "edr_receipt",
@@ -2996,6 +3000,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "edr_chain_spec_observable"
+version = "0.3.8"
+dependencies = [
+ "edr_blockchain_api",
+ "edr_chain_spec",
+ "edr_chain_spec_evm",
+ "edr_observability",
+ "edr_precompile",
+ "edr_primitives",
+ "edr_state_api",
+]
+
+[[package]]
 name = "edr_chain_spec_provider"
 version = "0.3.8"
 dependencies = [
@@ -3004,6 +3021,7 @@ dependencies = [
  "edr_chain_config",
  "edr_chain_spec",
  "edr_chain_spec_block",
+ "edr_chain_spec_observable",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
  "edr_eip1559",
@@ -3270,6 +3288,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
@@ -3279,6 +3298,8 @@ dependencies = [
  "edr_eip7702",
  "edr_eip7892",
  "edr_eth",
+ "edr_observability",
+ "edr_precompile",
  "edr_primitives",
  "edr_provider",
  "edr_receipt",
@@ -3444,6 +3465,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "edr_observability"
+version = "0.3.8"
+dependencies = [
+ "alloy-rpc-types-trace",
+ "dyn-clone",
+ "edr_blockchain_api",
+ "edr_chain_spec",
+ "edr_chain_spec_evm",
+ "edr_coverage",
+ "edr_database_components",
+ "edr_evm",
+ "edr_inspector_bytecode",
+ "edr_precompile",
+ "edr_primitives",
+ "edr_receipt",
+ "edr_runtime",
+ "edr_solidity",
+ "edr_state_api",
+ "parking_lot",
+ "revm-inspector",
+ "revm-inspectors",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "edr_op"
 version = "0.3.8"
 dependencies = [
@@ -3461,6 +3508,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
@@ -3471,6 +3519,8 @@ dependencies = [
  "edr_eip7892",
  "edr_eth",
  "edr_napi_core",
+ "edr_observability",
+ "edr_precompile",
  "edr_primitives",
  "edr_provider",
  "edr_receipt",
@@ -3549,6 +3599,7 @@ dependencies = [
  "edr_chain_spec",
  "edr_chain_spec_block",
  "edr_chain_spec_evm",
+ "edr_chain_spec_observable",
  "edr_chain_spec_provider",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
@@ -3566,8 +3617,8 @@ dependencies = [
  "edr_eth",
  "edr_evm",
  "edr_gas_report",
- "edr_inspector_bytecode",
  "edr_mem_pool",
+ "edr_observability",
  "edr_precompile",
  "edr_primitives",
  "edr_receipt",
@@ -3592,7 +3643,6 @@ dependencies = [
  "parking_lot 0.13.0",
  "pastey",
  "rand 0.9.5",
- "revm-inspector",
  "revm-inspectors",
  "revm-primitives",
  "rpds",

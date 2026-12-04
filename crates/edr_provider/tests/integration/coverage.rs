@@ -26,6 +26,8 @@ const INCREMENT_CALLDATA: Bytes =
 
 #[derive(Default)]
 struct CoverageReporter {
+    /// The hits passed to each callback call, in order.
+    calls: Vec<HashSet<Bytes>>,
     hits: HashSet<Bytes>,
 }
 
@@ -59,7 +61,9 @@ fn provider_with_deployed_test_contract(
 ) -> Fixture {
     let mut config = create_test_config();
     config.observability.on_collected_coverage_fn = Some(Box::new(move |hits| {
-        coverage_reporter.lock().hits.extend(hits);
+        let mut coverage_reporter = coverage_reporter.lock();
+        coverage_reporter.calls.push(hits.clone());
+        coverage_reporter.hits.extend(hits);
 
         Ok(())
     }));
@@ -133,6 +137,7 @@ fn provider_with_deployed_test_contract(
     }
 }
 
+/// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
 #[tokio::test(flavor = "multi_thread")]
 async fn call() -> anyhow::Result<()> {
     let coverage_reporter = Arc::new(Mutex::default());
@@ -161,6 +166,47 @@ async fn call() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Requirement: `observability.codeCoverage.hits-per-execution`
+#[tokio::test(flavor = "multi_thread")]
+async fn call_reports_its_hits_in_a_single_callback_call() -> anyhow::Result<()> {
+    let coverage_reporter = Arc::new(Mutex::<CoverageReporter>::default());
+    let gas_reporter = Arc::new(Mutex::default());
+
+    let Fixture {
+        deployed_address,
+        from,
+        provider,
+    } = provider_with_deployed_test_contract(coverage_reporter.clone(), gas_reporter.clone());
+    coverage_reporter.lock().calls.clear();
+
+    let _response =
+        provider.handle_request(ProviderRequest::with_single(MethodInvocation::Call(
+            L1CallRequest {
+                from: Some(from),
+                to: Some(deployed_address),
+                data: Some(INCREMENT_CALLDATA),
+                ..L1CallRequest::default()
+            },
+            None,
+            None,
+        )))?;
+
+    let coverage_reporter = coverage_reporter.lock();
+    assert_eq!(coverage_reporter.calls.len(), 1);
+    assert_eq!(
+        coverage_reporter.calls[0],
+        [
+            bytes!("0x0000000000000000000000000000000000000000000000000000000000000001"),
+            bytes!("0x0000000000000000000000000000000000000000000000000000000000000002")
+        ]
+        .into_iter()
+        .collect()
+    );
+
+    Ok(())
+}
+
+/// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
 #[tokio::test(flavor = "multi_thread")]
 async fn debug_trace_call() -> anyhow::Result<()> {
     let coverage_reporter = Arc::new(Mutex::default());
@@ -190,6 +236,7 @@ async fn debug_trace_call() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
 #[tokio::test(flavor = "multi_thread")]
 async fn debug_trace_transaction() -> anyhow::Result<()> {
     let coverage_reporter = Arc::new(Mutex::default());
@@ -228,6 +275,64 @@ async fn debug_trace_transaction() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
+#[tokio::test(flavor = "multi_thread")]
+async fn debug_trace_transaction_reports_only_the_traced_transaction() -> anyhow::Result<()> {
+    let coverage_reporter = Arc::new(Mutex::<CoverageReporter>::default());
+    let gas_reporter = Arc::new(Mutex::default());
+
+    let Fixture {
+        deployed_address,
+        from,
+        provider,
+    } = provider_with_deployed_test_contract(coverage_reporter.clone(), gas_reporter.clone());
+
+    provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::EvmSetAutomine(false),
+    ))?;
+
+    // Two transactions in the same block: the first is re-executed, unobserved,
+    // before the second is traced.
+    let mut transaction_hashes = Vec::new();
+    for _ in 0..2 {
+        let response = provider.handle_request(ProviderRequest::with_single(
+            MethodInvocation::SendTransaction(TransactionRequest {
+                from,
+                to: Some(deployed_address),
+                data: Some(INCREMENT_CALLDATA),
+                // Small enough for both transactions to fit in one block.
+                gas: Some(1_000_000),
+                ..TransactionRequest::default()
+            }),
+        ))?;
+        transaction_hashes.push(response.deserialize_result::<B256>()?);
+    }
+    provider.handle_request(ProviderRequest::with_single(MethodInvocation::EvmMine(
+        None,
+    )))?;
+
+    coverage_reporter.lock().calls.clear();
+
+    let _response = provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::DebugTraceTransaction(transaction_hashes[1], None),
+    ))?;
+
+    let coverage_reporter = coverage_reporter.lock();
+    assert_eq!(coverage_reporter.calls.len(), 1);
+    assert_eq!(
+        coverage_reporter.calls[0],
+        [
+            bytes!("0x0000000000000000000000000000000000000000000000000000000000000001"),
+            bytes!("0x0000000000000000000000000000000000000000000000000000000000000002")
+        ]
+        .into_iter()
+        .collect()
+    );
+
+    Ok(())
+}
+
+/// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
 #[tokio::test(flavor = "multi_thread")]
 async fn estimate_gas() -> anyhow::Result<()> {
     let coverage_reporter = Arc::new(Mutex::default());
@@ -255,6 +360,7 @@ async fn estimate_gas() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
 #[tokio::test(flavor = "multi_thread")]
 async fn send_transaction() -> anyhow::Result<()> {
     let coverage_reporter = Arc::new(Mutex::default());

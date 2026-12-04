@@ -7,7 +7,6 @@ use edr_block_miner::MineBlockResultWithMetadataForChainSpec;
 use crate::{
     data::CallResultWithMetadata,
     error::EstimateGasFailure,
-    observability::EvmObservedData,
     time::{CurrentTime, TimeSinceEpoch},
     ProviderErrorForChainSpec, ProviderSpec,
 };
@@ -43,7 +42,7 @@ pub trait Logger<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoc
 
     fn log_interval_mined(
         &mut self,
-        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let _result = result;
 
@@ -52,7 +51,7 @@ pub trait Logger<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoc
 
     fn log_mined_block(
         &mut self,
-        results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>],
+        results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT>],
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let _results = results;
 
@@ -62,7 +61,7 @@ pub trait Logger<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoc
     fn log_send_transaction(
         &mut self,
         transaction: &ChainSpecT::SignedTransaction,
-        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>],
+        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT>],
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let _transaction = transaction;
         let _mining_results = mining_results;

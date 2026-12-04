@@ -4,6 +4,7 @@ use edr_block_api::{sync::SyncBlock, GenesisBlockFactory, GenesisBlockOptions};
 use edr_block_header::{blob_params_for_hardfork, BlockConfig, BlockHeader, HeaderAndEvmSpec};
 use edr_block_local::EthLocalBlock;
 use edr_block_remote::FetchRemoteReceiptError;
+use edr_blockchain_api::BlockHashByNumber;
 use edr_chain_config::ChainConfig;
 use edr_chain_l1::{
     block::L1BlockBuilder,
@@ -23,15 +24,21 @@ use edr_chain_spec_evm::{
     InterpreterResult, Journal, JournalTrait as _, LocalContext, PrecompileProvider,
     TransactionError,
 };
+use edr_chain_spec_observable::ObservableChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_chain_spec_rpc::{RpcBlockChainSpec, RpcChainSpec};
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
+use edr_observability::{
+    DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionErrorForChainSpec,
+    EvmObserverConfig, ObservedExecution, ObservedExecutionErrorForChainSpec,
+};
+use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, Bytes, HashMap, B256, U256};
 use edr_provider::{time::TimeSinceEpoch, ProviderSpec, TransactionFailureReason};
 use edr_receipt::{log::FilterLog, ExecutionReceiptChainSpec};
-use edr_state_api::StateDiff;
+use edr_state_api::{State, StateDiff};
 
 use crate::{
     eip2718::TypedEnvelope,
@@ -265,6 +272,64 @@ impl EvmChainSpec for GenericChainSpec {
     }
 }
 
+impl ObservableChainSpec for GenericChainSpec {
+    fn dry_run_debug_traced<
+        BlockT: BlockEnvTrait,
+        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
+        StateT: State<Error: 'static + std::error::Error + Send + Sync>,
+    >(
+        blockchain: BlockchainT,
+        state: StateT,
+        cfg: CfgEnv<Self::ProtocolHardfork>,
+        transaction: Self::SignedTransaction,
+        block: BlockT,
+        custom_precompiles: &HashMap<Address, PrecompileFn>,
+        observer_config: EvmObserverConfig,
+        debug_trace: DebugTraceRequest,
+    ) -> Result<
+        DebugTracedExecution<Self::HaltReason>,
+        DebugTracedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
+    > {
+        edr_observability::revm::dry_run_debug_traced::<Self, _, _, _>(
+            blockchain,
+            state,
+            cfg,
+            transaction,
+            block,
+            custom_precompiles,
+            observer_config,
+            debug_trace,
+        )
+    }
+
+    fn dry_run_observed<
+        BlockT: BlockEnvTrait,
+        BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
+        StateT: State<Error: 'static + std::error::Error + Send + Sync>,
+    >(
+        blockchain: BlockchainT,
+        state: StateT,
+        cfg: CfgEnv<Self::ProtocolHardfork>,
+        transaction: Self::SignedTransaction,
+        block: BlockT,
+        custom_precompiles: &HashMap<Address, PrecompileFn>,
+        observer_config: EvmObserverConfig,
+    ) -> Result<
+        ObservedExecution<Self::HaltReason>,
+        ObservedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
+    > {
+        edr_observability::revm::dry_run_observed::<Self, _, _, _>(
+            blockchain,
+            state,
+            cfg,
+            transaction,
+            block,
+            custom_precompiles,
+            observer_config,
+        )
+    }
+}
+
 impl ExecutionReceiptChainSpec for GenericChainSpec {
     type ExecutionReceipt<LogT> = TypedEnvelope<edr_receipt::Execution<LogT>>;
 }
@@ -400,6 +465,7 @@ mod tests {
         }
     }
 
+    /// Requirement: `generic-blob-gas.missing-excess-blob-gas-defaults-to-zero`
     #[test]
     fn generic_block_constructor_should_default_excess_blob_gas_for_cancun() {
         let header = build_block_header(None); // No blob gas information
@@ -420,6 +486,7 @@ mod tests {
         );
     }
 
+    /// Requirement: `generic-blob-gas.missing-excess-blob-gas-defaults-to-zero`
     #[test]
     fn generic_block_constructor_should_default_excess_blob_gas_for_prague() {
         let header = build_block_header(None); // No blob gas information
@@ -440,6 +507,7 @@ mod tests {
         );
     }
 
+    /// Requirement: `generic-blob-gas.missing-excess-blob-gas-defaults-to-zero`
     #[test]
     fn generic_block_constructor_should_default_excess_blob_gas_for_osaka() {
         let header = build_block_header(None); // No blob gas information
