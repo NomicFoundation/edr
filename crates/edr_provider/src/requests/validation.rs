@@ -797,6 +797,7 @@ mod tests {
     mod validate_transaction {
         use super::*;
 
+        /// Requirement: `request-validation.contract-creation-without-data`
         #[test]
         fn rejects_contract_creation_without_data() {
             let caller = Address::random();
@@ -827,6 +828,7 @@ mod tests {
             );
         }
 
+        /// Requirement: `request-validation.intrinsic-gas`
         #[test]
         fn reports_insufficient_intrinsic_gas_with_the_protocol_message() {
             const TOO_LOW_GAS_LIMIT: u64 = 100;

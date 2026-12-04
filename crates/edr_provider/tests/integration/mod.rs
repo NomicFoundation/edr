@@ -31,6 +31,7 @@ mod fork_blob_schedule;
 mod hardhat_request_serialization;
 mod interval_mining;
 mod issues;
+mod request_validation;
 mod rip7212;
 mod solx_stack_trace;
 mod timestamp;
