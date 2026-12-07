@@ -1,5 +1,11 @@
 # @nomicfoundation/edr
 
+## 0.27.2
+
+### Patch Changes
+
+- 5b3d549: Added support for Solidity 0.9 in the coverage library.
+
 ## 0.27.1
 
 ### Patch Changes
