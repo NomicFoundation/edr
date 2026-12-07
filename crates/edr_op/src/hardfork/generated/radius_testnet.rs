@@ -3,7 +3,7 @@
 // generated. To make changes, update the generator script instead in
 // `crates/tool/op_chain_config_generator/src/op_chain_config.rs`.
 //
-// source: https://github.com/ethereum-optimism/superchain-registry/tree/c3944bfa1d25d38c60f8e0763d8a8af0ee815e37/superchain/configs
+// source: https://github.com/ethereum-optimism/superchain-registry/tree/864c1508a49c47c4d9b1113365b3df8cf9f29789/superchain/configs
 
 use edr_chain_config::{ChainConfig, ForkCondition, HardforkActivation, HardforkActivations};
 use edr_eip1559::{BaseFeeActivation, BaseFeeParams, ConstantBaseFeeParams, DynamicBaseFeeParams};

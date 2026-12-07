@@ -70,6 +70,8 @@ pub mod swan;
 pub mod tbn;
 /// Chain configuration module for `unichain`
 pub mod unichain;
+/// Chain configuration module for `whitechain`
+pub mod whitechain;
 /// Chain configuration module for `worldchain`
 pub mod worldchain;
 /// Chain configuration module for `zora`
@@ -136,6 +138,8 @@ pub(super) fn chain_configs() -> HashMap<u64, ChainConfig<Hardfork>> {
         (tbn::SEPOLIA_CHAIN_ID, tbn::sepolia_config()),
         (unichain::MAINNET_CHAIN_ID, unichain::mainnet_config()),
         (unichain::SEPOLIA_CHAIN_ID, unichain::sepolia_config()),
+        (whitechain::MAINNET_CHAIN_ID, whitechain::mainnet_config()),
+        (whitechain::SEPOLIA_CHAIN_ID, whitechain::sepolia_config()),
         (worldchain::MAINNET_CHAIN_ID, worldchain::mainnet_config()),
         (worldchain::SEPOLIA_CHAIN_ID, worldchain::sepolia_config()),
         (zora::MAINNET_CHAIN_ID, zora::mainnet_config()),
