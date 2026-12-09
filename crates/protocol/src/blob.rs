@@ -51,7 +51,7 @@ mod tests {
         time.duration_since(UNIX_EPOCH).unwrap().as_secs()
     }
     const ONE_HOUR: Duration = Duration::from_secs(60 * 60);
-    const ONE_DAY: Duration = Duration::from_secs(60 * 6 * 24);
+    const ONE_DAY: Duration = Duration::from_secs(60 * 60 * 24);
 
     #[test]
     fn test_blob_params_for_hardfork_should_not_return_bpo_values_before_osaka() {
