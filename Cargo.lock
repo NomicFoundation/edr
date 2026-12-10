@@ -3486,7 +3486,7 @@ dependencies = [
  "edr_runtime",
  "edr_solidity",
  "edr_state_api",
- "parking_lot",
+ "parking_lot 0.13.0",
  "revm-inspector",
  "revm-inspectors",
  "serde_json",

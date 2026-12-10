@@ -61,9 +61,7 @@ use edr_primitives::{
 use edr_protocol::transaction;
 use edr_receipt::{log::FilterLog, ExecutionReceipt, ReceiptTrait as _};
 use edr_rpc_eth::client::{EthRpcClient, EthRpcClientForChainSpec, HeaderMap};
-use edr_runtime::{
-    overrides::{StateOverrides, StateRefOverrider},
-};
+use edr_runtime::overrides::{StateOverrides, StateRefOverrider};
 use edr_signer::{
     public_key_to_address, FakeSign as _, RecoveryMessage, Sign as _, SignatureWithRecoveryId,
 };
