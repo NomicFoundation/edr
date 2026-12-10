@@ -6,7 +6,7 @@ pub mod result;
 
 use edr_chain_spec::{
     ChainSpec, ContextChainSpec, EvmHardforkChainSpec, EvmTransactionValidationError,
-    ProtocolHardforkChainSpec, TransactionValidation,
+    ProtocolHardforkChainSpec, Transaction, TransactionValidation,
 };
 pub use edr_database_components::DatabaseComponentError;
 pub use revm_context::{
@@ -45,7 +45,8 @@ pub fn to_evm_cfg_env<ChainSpecT: ProtocolHardforkChainSpec>(
 /// associated EVM.
 pub trait EvmChainSpec:
     ChainSpec<
-        SignedTransaction: TransactionValidation<
+        SignedTransaction: Transaction
+                               + TransactionValidation<
             ValidationError: From<EvmTransactionValidationError>,
         >,
     > + ContextChainSpec

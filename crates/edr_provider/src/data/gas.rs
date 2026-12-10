@@ -5,8 +5,7 @@ use edr_block_api::{Block as _, FetchBlockReceipts};
 use edr_block_header::BlockHeader;
 use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
 use edr_chain_spec::{
-    BlockEnvChainSpec, BlockEnvConstructor as _, ChainSpec, ExecutableTransaction as _,
-    HaltReasonTrait, ProtocolHardforkChainSpec,
+    ChainSpec, ExecutableTransaction as _, HaltReasonTrait, ProtocolHardforkChainSpec,
 };
 use edr_chain_spec_evm::{
     interpreter::InstructionResult,
@@ -115,18 +114,6 @@ fn has_internal_oog(arena: &RecordedTraceArena) -> bool {
     })
 }
 
-impl<'a, ChainSpecT: ChainSpec + ProtocolHardforkChainSpec + BlockEnvChainSpec>
-    GasCallContext<'a, ChainSpecT>
-{
-    fn new_block_env(&self) -> ChainSpecT::BlockEnv<'_, BlockHeader> {
-        ChainSpecT::BlockEnv::new_block_env(
-            self.header,
-            self.cfg_env.spec.clone(),
-            self.scheduled_blob_params,
-        )
-    }
-}
-
 /// Executes the transaction with the given gas limit and returns the full
 /// execution result.
 fn run_with_gas_limit<ChainSpecT: ProviderChainSpec<SignedTransaction: TransactionMut>>(
@@ -138,7 +125,8 @@ fn run_with_gas_limit<ChainSpecT: ProviderChainSpec<SignedTransaction: Transacti
     transaction.set_gas_limit(gas_limit);
     call::run_call::<ChainSpecT, _, _>(
         context.blockchain,
-        context.new_block_env(),
+        context.header,
+        context.scheduled_blob_params,
         context.state,
         context.cfg_env.clone(),
         transaction,
@@ -295,7 +283,8 @@ fn measure_gas_with_full_limit<
         execution: execution_result,
     } = call::run_call::<ChainSpecT, _, _>(
         context.blockchain,
-        context.new_block_env(),
+        context.header,
+        context.scheduled_blob_params,
         context.state,
         context.cfg_env.clone(),
         context.transaction.clone(),

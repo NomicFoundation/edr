@@ -10,7 +10,7 @@ use edr_chain_spec::{
 };
 use edr_chain_spec_evm::{config::EvmConfig, EvmChainSpec};
 pub use edr_chain_spec_evm::{result::ExecutionResult, Cfg, CfgEnv, TransactionError};
-pub use edr_database_components::{DatabaseComponentError, DatabaseComponents, WrapDatabaseRef};
+pub use edr_database_components::DatabaseComponentError;
 use edr_observability::{
     EvmObservedData, EvmObserverCollectionError, EvmObserverConfig, ObservedExecutionError,
 };
