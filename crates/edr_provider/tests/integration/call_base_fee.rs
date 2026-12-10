@@ -3,11 +3,15 @@
 //! `eth_call`, `eth_estimateGas` and `debug_traceCall` run with a base fee of
 //! zero.
 
-use edr_chain_l1::rpc::{block::L1RpcBlock, call::L1CallRequest};
+use edr_chain_l1::{
+    rpc::{block::L1RpcBlock, call::L1CallRequest},
+    L1ChainSpec,
+};
+use edr_eth::BlockSpec;
 use edr_primitives::{address, Address, Bytes, B256, U256};
 use edr_provider::{
     test_utils::{deploy_contract, get_latest_block},
-    MethodInvocation, ProviderRequest,
+    MethodInvocation, Provider, ProviderRequest,
 };
 use edr_test_utils::bytecode::{opcode::BASEFEE, BytecodeBuilder};
 
@@ -23,7 +27,7 @@ fn base_fee_contract() -> Bytes {
     contract.deployable()
 }
 
-fn latest_block_base_fee(provider: &edr_provider::Provider<edr_chain_l1::L1ChainSpec>) -> u128 {
+fn latest_block_base_fee(provider: &Provider<L1ChainSpec>) -> u128 {
     let block: L1RpcBlock<B256> = serde_json::from_value(get_latest_block(provider))
         .expect("latest block should deserialize");
 
@@ -82,8 +86,9 @@ async fn debug_trace_call_uses_zero_base_fee() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// A zero gas price only passes the base fee check if the base fee is zero.
+///
 /// Requirement: `call-base-fee.zero`
-// A zero gas price only passes the base fee check if the base fee is zero.
 #[tokio::test(flavor = "multi_thread")]
 async fn estimate_gas_uses_zero_base_fee() -> anyhow::Result<()> {
     let provider = new_provider(edr_chain_l1::Hardfork::Osaka)?;
@@ -97,7 +102,7 @@ async fn estimate_gas_uses_zero_base_fee() -> anyhow::Result<()> {
             gas_price: Some(0),
             ..L1CallRequest::default()
         },
-        None,
+        Some(BlockSpec::latest()),
     )))?;
 
     Ok(())

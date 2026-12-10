@@ -7,7 +7,6 @@ use edr_primitives::{Address, B256, U256};
 pub use revm_context_interface::{
     block::BlobExcessGasAndPrice,
     result::{HaltReasonTr as HaltReasonTrait, OutOfGasError},
-    Block as BlockEnvTrait, Transaction,
 };
 
 pub use self::transaction::{ExecutableTransaction, TransactionValidation};

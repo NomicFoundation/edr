@@ -8,9 +8,7 @@ use edr_block_builder_api::{
     BlockTransactionError, BlockTransactionErrorForChainSpec, Blockchain, BuiltBlockAndState,
     BuiltBlockAndStateWithMetadata, Cfg as _, CfgEnv, ExecutionResult, PrecompileFn,
 };
-use edr_block_header::{
-    BlobGas, BlockConfig, HeaderAndEvmSpec, HeaderOverrides, PartialHeader, Withdrawal,
-};
+use edr_block_header::{BlobGas, BlockConfig, HeaderOverrides, PartialHeader, Withdrawal};
 use edr_block_local::EthLocalBlock;
 use edr_chain_spec::{
     BlockEnvChainSpec, BlockEnvConstructor as _, ChainSpec, EvmSpecId, ExecutableTransaction,
@@ -19,7 +17,7 @@ use edr_chain_spec::{
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
     config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
-    ExecutionResultAndState, TransactionError,
+    ExecutionResultAndState, HeaderAndEvmSpec, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_receipt::ReceiptConstructor;
@@ -460,6 +458,7 @@ impl<
 
             (execution, Some(observed))
         } else {
+            // Qualified, as `EvmChainSpec::dry_run` also applies.
             let execution = <ChainSpecT as ExecutionChainSpec>::dry_run(
                 self.blockchain,
                 &self.state,

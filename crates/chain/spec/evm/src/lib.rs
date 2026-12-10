@@ -1,3 +1,4 @@
+mod block;
 pub mod config;
 mod error;
 pub mod handler;
@@ -6,18 +7,21 @@ pub mod result;
 
 use edr_chain_spec::{
     ChainSpec, ContextChainSpec, EvmHardforkChainSpec, EvmTransactionValidationError,
-    ProtocolHardforkChainSpec, Transaction, TransactionValidation,
+    ProtocolHardforkChainSpec, TransactionValidation,
 };
 pub use edr_database_components::DatabaseComponentError;
 pub use revm_context::{
     Block as BlockEnvTrait, Cfg, CfgEnv, Context, ContextError, ContextTr as ContextTrait,
-    Database, Evm, Journal, JournalEntry, JournalTr as JournalTrait, LocalContext,
+    Database, Evm, Journal, JournalEntry, JournalTr as JournalTrait, LocalContext, Transaction,
 };
 pub use revm_handler::{ExecuteEvm, PrecompileProvider};
 use revm_inspector::NoOpInspector;
 pub use revm_inspector::{InspectEvm, Inspector};
 
-pub use self::error::{TransactionError, TransactionErrorForChainSpec};
+pub use self::{
+    block::HeaderAndEvmSpec,
+    error::{TransactionError, TransactionErrorForChainSpec},
+};
 pub use crate::{interpreter::InterpreterResult, result::ExecutionResultAndState};
 
 /// Helper type for a chain-specific [`Context`].
