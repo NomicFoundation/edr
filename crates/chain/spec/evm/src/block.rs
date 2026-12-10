@@ -1,8 +1,33 @@
-use edr_chain_spec::{BlobExcessGasAndPrice, BlockEnvConstructor, BlockEnvForHardfork, EvmSpecId};
+use edr_chain_spec::{
+    BlobExcessGasAndPrice, BlockEnvForHardfork, EvmSpecId, ProtocolHardforkChainSpec,
+};
 use edr_eip7892::ScheduledBlobParams;
 use edr_primitives::{Address, B256, U256};
 
 use crate::BlockEnvTrait;
+
+/// Trait for specifying the types representing a chain's block environment.
+pub trait BlockEnvChainSpec: ProtocolHardforkChainSpec {
+    /// Type representing a block environment; i.e. the header of the block
+    /// (being mined) and its hardfork.
+    type BlockEnv<'env, BlockHeaderT>: BlockEnvConstructor<
+        'env,
+        Self::ProtocolHardfork,
+        &'env BlockHeaderT,
+    >
+    where
+        BlockHeaderT: 'env + BlockEnvForHardfork<Self::ProtocolHardfork>;
+}
+
+/// A trait for constructing a (partial) block header into an EVM block.
+pub trait BlockEnvConstructor<'constructor, HardforkT, HeaderT> {
+    /// Converts the instance into an EVM block.
+    fn new_block_env(
+        header: HeaderT,
+        hardfork: HardforkT,
+        scheduled_blob_params: Option<&'constructor ScheduledBlobParams>,
+    ) -> Self;
+}
 
 /// Wrapper type combining a header with its associated hardfork.
 ///

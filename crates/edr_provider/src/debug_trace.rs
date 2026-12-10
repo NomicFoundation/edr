@@ -3,7 +3,9 @@ use std::fmt::Debug;
 use alloy_rpc_types_trace::geth::{GethDebugTracingOptions, GethTrace};
 use edr_block_header::BlockHeader;
 use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
-use edr_chain_spec::{ChainSpec, EvmSpecId, ExecutableTransaction as _, TransactionValidation};
+use edr_chain_spec::{
+    BlockContext, ChainSpec, EvmSpecId, ExecutableTransaction as _, TransactionValidation,
+};
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{CfgEnv, DatabaseComponentError, TransactionError};
 use edr_chain_spec_execution::ExecutionChainSpec;
@@ -24,16 +26,14 @@ use crate::{
 #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
 #[allow(clippy::too_many_arguments)]
 pub fn debug_trace_transaction<
-    'header,
     ChainSpecT: BlockChainSpec<SignedTransaction: Clone> + ExecutionChainSpec,
 >(
     blockchain: &dyn BlockHashByNumber<Error = DynBlockchainError>,
-    block_number: u64,
     // Take ownership of the state so that we can apply throw-away modifications on it
     mut state: Box<dyn DynState>,
     evm_config: CfgEnv<ChainSpecT::ProtocolHardfork>,
     tracing_options: GethDebugTracingOptions,
-    block: ChainSpecT::BlockEnv<'header, BlockHeader>,
+    block: &BlockContext<'_, BlockHeader>,
     transactions: Vec<ChainSpecT::SignedTransaction>,
     transaction_hash: &B256,
     observer_config: EvmObserverConfig,
@@ -47,7 +47,7 @@ pub fn debug_trace_transaction<
     }
 
     let block_hash = blockchain
-        .block_hash_by_number(block_number)
+        .block_hash_by_number(block.header.number)
         .map_err(DebugTraceError::Blockchain)?;
 
     for (transaction_index, transaction) in transactions.into_iter().enumerate() {
@@ -74,7 +74,7 @@ pub fn debug_trace_transaction<
                 state.as_ref(),
                 evm_config,
                 transaction,
-                &block,
+                block,
                 &HashMap::default(),
                 observer_config,
                 debug_trace,
@@ -94,7 +94,7 @@ pub fn debug_trace_transaction<
                 state.as_ref(),
                 evm_config.clone(),
                 transaction,
-                &block,
+                block,
                 &HashMap::default(),
             )?;
             state.commit(execution.state);
@@ -103,7 +103,7 @@ pub fn debug_trace_transaction<
 
     Err(DebugTraceError::InvalidTransactionHash {
         transaction_hash: *transaction_hash,
-        block_number: U256::from(block_number),
+        block_number: U256::from(block.header.number),
     })
 }
 

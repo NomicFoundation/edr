@@ -1,7 +1,9 @@
 //! Chain specification for running transactions.
 
 use edr_blockchain_api::BlockHashByNumber;
-use edr_chain_spec::{BlockEnvChainSpec, BlockEnvForHardfork, ChainSpec, TransactionValidation};
+use edr_chain_spec::{
+    BlockContext, BlockEnvForHardfork, ChainSpec, ProtocolHardforkChainSpec, TransactionValidation,
+};
 use edr_chain_spec_evm::{CfgEnv, DatabaseComponentError, TransactionError};
 use edr_evm::ExecutionResultAndStateWithMetadata;
 use edr_observability::{
@@ -14,13 +16,12 @@ use edr_state_api::State;
 
 /// Runs transactions in a chain's EVM, optionally observed as described by an
 /// [`EvmObserverConfig`].
-pub trait ExecutionChainSpec: BlockEnvChainSpec + ChainSpec {
+pub trait ExecutionChainSpec: ChainSpec + ProtocolHardforkChainSpec {
     /// Runs a transaction without committing the state.
     // The result type cannot be meaningfully simplified further
     #[allow(clippy::type_complexity)]
     fn dry_run<
-        'block,
-        BlockHeaderT: 'block + BlockEnvForHardfork<Self::ProtocolHardfork>,
+        BlockHeaderT: BlockEnvForHardfork<Self::ProtocolHardfork>,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
         StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
@@ -28,7 +29,7 @@ pub trait ExecutionChainSpec: BlockEnvChainSpec + ChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &Self::BlockEnv<'block, BlockHeaderT>,
+        block: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
     ) -> Result<
         ExecutionResultAndStateWithMetadata<Self::HaltReason>,
@@ -44,8 +45,7 @@ pub trait ExecutionChainSpec: BlockEnvChainSpec + ChainSpec {
     // The result type cannot be meaningfully simplified further
     #[allow(clippy::type_complexity)]
     fn dry_run_debug_traced<
-        'block,
-        BlockHeaderT: 'block + BlockEnvForHardfork<Self::ProtocolHardfork>,
+        BlockHeaderT: BlockEnvForHardfork<Self::ProtocolHardfork>,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
         StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
@@ -53,7 +53,7 @@ pub trait ExecutionChainSpec: BlockEnvChainSpec + ChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &Self::BlockEnv<'block, BlockHeaderT>,
+        block: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
         observer_config: EvmObserverConfig,
         debug_trace: DebugTraceRequest,
@@ -66,8 +66,7 @@ pub trait ExecutionChainSpec: BlockEnvChainSpec + ChainSpec {
     // The result type cannot be meaningfully simplified further
     #[allow(clippy::type_complexity)]
     fn dry_run_observed<
-        'block,
-        BlockHeaderT: 'block + BlockEnvForHardfork<Self::ProtocolHardfork>,
+        BlockHeaderT: BlockEnvForHardfork<Self::ProtocolHardfork>,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
         StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
@@ -75,7 +74,7 @@ pub trait ExecutionChainSpec: BlockEnvChainSpec + ChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &Self::BlockEnv<'block, BlockHeaderT>,
+        block: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
         observer_config: EvmObserverConfig,
     ) -> Result<

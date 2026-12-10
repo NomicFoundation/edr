@@ -1,9 +1,8 @@
 use edr_block_header::BlockHeader;
 use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
-use edr_chain_spec::BlockEnvConstructor as _;
+use edr_chain_spec::BlockContext;
 use edr_chain_spec_evm::CfgEnv;
 use edr_chain_spec_provider::ProviderChainSpec;
-use edr_eip7892::ScheduledBlobParams;
 use edr_observability::{ObservedExecution, ObservedExecutionError};
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, HashMap};
@@ -22,13 +21,11 @@ pub(super) fn header_with_zero_base_fee(header: &BlockHeader) -> BlockHeader {
     }
 }
 
-/// Executes a transaction as a call in the block of `header`, with a base fee
-/// of zero, observed as described by `observer_config`.
-#[allow(clippy::too_many_arguments)]
+/// Executes a transaction as a call in `block`, with a base fee of zero,
+/// observed as described by `observer_config`.
 pub(super) fn run_call<ChainSpecT, BlockchainT, StateT>(
     blockchain: BlockchainT,
-    header: &BlockHeader,
-    scheduled_blob_params: Option<&ScheduledBlobParams>,
+    block: &BlockContext<'_, BlockHeader>,
     state: StateT,
     cfg_env: CfgEnv<ChainSpecT::ProtocolHardfork>,
     transaction: ChainSpecT::SignedTransaction,
@@ -40,16 +37,18 @@ where
     ChainSpecT: ProviderChainSpec,
     StateT: State<Error = StateError>,
 {
-    let header = header_with_zero_base_fee(header);
-    let block_env =
-        ChainSpecT::BlockEnv::new_block_env(&header, cfg_env.spec.clone(), scheduled_blob_params);
+    let header = header_with_zero_base_fee(block.header);
+    let block = BlockContext {
+        header: &header,
+        scheduled_blob_params: block.scheduled_blob_params,
+    };
 
     ChainSpecT::dry_run_observed(
         &blockchain,
         &state,
         cfg_env,
         transaction,
-        &block_env,
+        &block,
         custom_precompiles,
         observer_config,
     )
