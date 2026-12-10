@@ -11,8 +11,8 @@ use edr_block_builder_api::{
 use edr_block_header::{BlobGas, BlockConfig, HeaderOverrides, PartialHeader, Withdrawal};
 use edr_block_local::EthLocalBlock;
 use edr_chain_spec::{
-    BlockEnvChainSpec, BlockEnvConstructor as _, ChainSpec, EvmSpecId, ExecutableTransaction,
-    ProtocolHardforkChainSpec, TransactionValidation,
+    BlockContext, ChainSpec, EvmSpecId, ExecutableTransaction, ProtocolHardforkChainSpec,
+    TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
@@ -427,11 +427,10 @@ impl<
     {
         self.validate_transaction(&transaction)?;
 
-        let block_env = ChainSpecT::BlockEnv::new_block_env(
-            &self.header,
-            self.cfg.spec.clone(),
-            self.block_config.scheduled_blob_params.as_ref(),
-        );
+        let block = BlockContext {
+            header: &self.header,
+            scheduled_blob_params: self.block_config.scheduled_blob_params.as_ref(),
+        };
 
         let receipt_builder =
             ExecutionReceiptBuilderT::new_receipt_builder(&self.state, &transaction).map_err(
@@ -451,7 +450,7 @@ impl<
                 self.state.as_ref(),
                 self.cfg.clone(),
                 transaction.clone(),
-                &block_env,
+                &block,
                 self.custom_precompiles,
                 observer_config.clone(),
             )?;
@@ -463,14 +462,12 @@ impl<
                 &self.state,
                 self.cfg.clone(),
                 transaction.clone(),
-                &block_env,
+                &block,
                 self.custom_precompiles,
             )?;
 
             (execution, None)
         };
-        // The block env borrows the header that `add_transaction_result` mutates.
-        drop(block_env);
 
         self.add_transaction_result(
             receipt_builder,
@@ -778,7 +775,6 @@ impl<
         // The reward is L1-specific, so this builder is pinned to L1's hardfork
         // type. `GenericChainSpec` shares it, as it reuses `L1Hardfork`.
         ChainSpecT: BlockChainSpec<ProtocolHardfork = Hardfork>
-            + BlockEnvChainSpec
             + ExecutionChainSpec
             + EvmChainSpec<
                 Context: Default,

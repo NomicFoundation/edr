@@ -8,17 +8,17 @@ use edr_block_remote::FetchRemoteReceiptError;
 use edr_blockchain_api::BlockHashByNumber;
 use edr_chain_config::ChainConfig;
 use edr_chain_spec::{
-    BlockEnvChainSpec, BlockEnvForHardfork, ChainSpec, ContextChainSpec, EvmHardforkChainSpec,
+    BlockContext, BlockEnvForHardfork, ChainSpec, ContextChainSpec, EvmHardforkChainSpec,
     EvmSpecId, ProtocolHardforkChainSpec, TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
     handler::{EthInstructions, EthPrecompiles},
     interpreter::InterpreterResult,
-    to_evm_cfg_env, BlockEnvTrait, CfgEnv, Context, ContextForChainSpec, Database,
-    DatabaseComponentError, Evm, EvmChainSpec, ExecuteEvm as _, ExecutionResultAndState,
-    HeaderAndEvmSpec, InspectEvm as _, Inspector, Journal, LocalContext, PrecompileProvider,
-    TransactionError,
+    to_evm_cfg_env, BlockEnvChainSpec, BlockEnvConstructor as _, BlockEnvTrait, CfgEnv, Context,
+    ContextForChainSpec, Database, DatabaseComponentError, Evm, EvmChainSpec, ExecuteEvm as _,
+    ExecutionResultAndState, HeaderAndEvmSpec, InspectEvm as _, Inspector, Journal, LocalContext,
+    PrecompileProvider, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;
@@ -194,8 +194,7 @@ impl EvmChainSpec for L1ChainSpec {
 
 impl ExecutionChainSpec for L1ChainSpec {
     fn dry_run<
-        'block,
-        BlockHeaderT: 'block + BlockEnvForHardfork<Self::ProtocolHardfork>,
+        BlockHeaderT: BlockEnvForHardfork<Self::ProtocolHardfork>,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
         StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
@@ -203,7 +202,7 @@ impl ExecutionChainSpec for L1ChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &Self::BlockEnv<'block, BlockHeaderT>,
+        block: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
     ) -> Result<
         ExecutionResultAndStateWithMetadata<Self::HaltReason>,
@@ -212,19 +211,24 @@ impl ExecutionChainSpec for L1ChainSpec {
             <Self::SignedTransaction as TransactionValidation>::ValidationError,
         >,
     > {
+        let block_env = <Self as BlockEnvChainSpec>::BlockEnv::new_block_env(
+            block.header,
+            cfg.spec,
+            block.scheduled_blob_params,
+        );
+
         edr_evm::dry_run::<Self, _, _, _>(
             blockchain,
             state,
             cfg,
             transaction,
-            block,
+            block_env,
             custom_precompiles,
         )
     }
 
     fn dry_run_debug_traced<
-        'block,
-        BlockHeaderT: 'block + BlockEnvForHardfork<Self::ProtocolHardfork>,
+        BlockHeaderT: BlockEnvForHardfork<Self::ProtocolHardfork>,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
         StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
@@ -232,7 +236,7 @@ impl ExecutionChainSpec for L1ChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &Self::BlockEnv<'block, BlockHeaderT>,
+        block: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
         observer_config: EvmObserverConfig,
         debug_trace: DebugTraceRequest,
@@ -240,12 +244,18 @@ impl ExecutionChainSpec for L1ChainSpec {
         DebugTracedExecution<Self::HaltReason>,
         DebugTracedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
     > {
+        let block_env = <Self as BlockEnvChainSpec>::BlockEnv::new_block_env(
+            block.header,
+            cfg.spec,
+            block.scheduled_blob_params,
+        );
+
         edr_observability::revm::dry_run_debug_traced::<Self, _, _, _>(
             blockchain,
             state,
             cfg,
             transaction,
-            block,
+            block_env,
             custom_precompiles,
             observer_config,
             debug_trace,
@@ -253,8 +263,7 @@ impl ExecutionChainSpec for L1ChainSpec {
     }
 
     fn dry_run_observed<
-        'block,
-        BlockHeaderT: 'block + BlockEnvForHardfork<Self::ProtocolHardfork>,
+        BlockHeaderT: BlockEnvForHardfork<Self::ProtocolHardfork>,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
         StateT: State<Error: 'static + std::error::Error + Send + Sync>,
     >(
@@ -262,19 +271,25 @@ impl ExecutionChainSpec for L1ChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &Self::BlockEnv<'block, BlockHeaderT>,
+        block: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
         observer_config: EvmObserverConfig,
     ) -> Result<
         ObservedExecution<Self::HaltReason>,
         ObservedExecutionErrorForChainSpec<Self, BlockchainT::Error, StateT::Error>,
     > {
+        let block_env = <Self as BlockEnvChainSpec>::BlockEnv::new_block_env(
+            block.header,
+            cfg.spec,
+            block.scheduled_blob_params,
+        );
+
         edr_observability::revm::dry_run_observed::<Self, _, _, _>(
             blockchain,
             state,
             cfg,
             transaction,
-            block,
+            block_env,
             custom_precompiles,
             observer_config,
         )

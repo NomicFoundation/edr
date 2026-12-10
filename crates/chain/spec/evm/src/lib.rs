@@ -19,7 +19,7 @@ use revm_inspector::NoOpInspector;
 pub use revm_inspector::{InspectEvm, Inspector};
 
 pub use self::{
-    block::HeaderAndEvmSpec,
+    block::{BlockEnvChainSpec, BlockEnvConstructor, HeaderAndEvmSpec},
     error::{TransactionError, TransactionErrorForChainSpec},
 };
 pub use crate::{interpreter::InterpreterResult, result::ExecutionResultAndState};

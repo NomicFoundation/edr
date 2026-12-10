@@ -33,7 +33,7 @@ use edr_blockchain_api::{
 use edr_blockchain_fork::ForkedBlockchainCreationError as ForkedCreationError;
 use edr_chain_config::{ChainConfig, ChainOverride};
 use edr_chain_spec::{
-    BlockEnvConstructor as _, ChainSpec, EvmSpecId, ExecutableTransaction, HaltReasonTrait,
+    BlockContext, ChainSpec, EvmSpecId, ExecutableTransaction, HaltReasonTrait,
     TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
@@ -2006,11 +2006,10 @@ where
         let scheduled_blob_params = self.scheduled_blob_params().cloned();
         self.execute_in_block_context(Some(block_spec), move |blockchain, block, state| {
             let header = header_with_zero_base_fee(block.block_header());
-            let block_env = ChainSpecT::BlockEnv::new_block_env(
-                &header,
-                cfg_env.spec.clone(),
-                scheduled_blob_params.as_ref(),
-            );
+            let block = BlockContext {
+                header: &header,
+                scheduled_blob_params: scheduled_blob_params.as_ref(),
+            };
 
             let mut cfg_env = cfg_env;
             set_guarantees(&mut cfg_env);
@@ -2027,7 +2026,7 @@ where
                 state.as_ref(),
                 cfg_env,
                 transaction,
-                &block_env,
+                &block,
                 &custom_precompiles,
                 observer_config,
                 DebugTraceRequest {
@@ -2507,8 +2506,10 @@ where
 
             let observed_execution = call::run_call::<ChainSpecT, _, _>(
                 blockchain,
-                block.block_header(),
-                scheduled_blob_params.as_ref(),
+                &BlockContext {
+                    header: block.block_header(),
+                    scheduled_blob_params: scheduled_blob_params.as_ref(),
+                },
                 state_overrider,
                 cfg_env,
                 transaction.clone(),
@@ -2811,19 +2812,15 @@ where
         self.execute_in_block_context(
             prev_block_spec.as_ref(),
             |blockchain, _prev_block, state| {
-                let block_env = ChainSpecT::BlockEnv::new_block_env(
-                    header,
-                    cfg_env.spec.clone(),
-                    scheduled_blob_params.as_ref(),
-                );
-
                 debug_trace_transaction::<ChainSpecT>(
                     blockchain,
-                    header.number,
                     state.clone(),
                     cfg_env,
                     tracing_options,
-                    block_env,
+                    &BlockContext {
+                        header,
+                        scheduled_blob_params: scheduled_blob_params.as_ref(),
+                    },
                     transactions,
                     transaction_hash,
                     observer_config,
@@ -2902,8 +2899,10 @@ where
                 blockchain,
                 cfg_env,
                 custom_precompiles: &custom_precompiles,
-                header: block.block_header(),
-                scheduled_blob_params: scheduled_blob_params.as_ref(),
+                block: BlockContext {
+                    header: block.block_header(),
+                    scheduled_blob_params: scheduled_blob_params.as_ref(),
+                },
                 state,
                 transaction,
             };
@@ -3757,8 +3756,10 @@ mod tests {
                     };
                     call::run_call::<L1ChainSpec, _, _>(
                         blockchain,
-                        block.block_header(),
-                        scheduled_blob_params.as_ref(),
+                        &BlockContext {
+                            header: block.block_header(),
+                            scheduled_blob_params: scheduled_blob_params.as_ref(),
+                        },
                         state,
                         cfg_env,
                         transaction,
