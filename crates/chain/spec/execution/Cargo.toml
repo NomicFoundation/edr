@@ -1,5 +1,5 @@
 [package]
-name = "edr_chain_spec_observable"
+name = "edr_chain_spec_execution"
 version.workspace = true
 edition.workspace = true
 
@@ -7,6 +7,7 @@ edition.workspace = true
 edr_blockchain_api.workspace = true
 edr_chain_spec.workspace = true
 edr_chain_spec_evm.workspace = true
+edr_evm.workspace = true
 edr_observability.workspace = true
 edr_precompile.workspace = true
 edr_primitives.workspace = true

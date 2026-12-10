@@ -6,7 +6,7 @@ use edr_block_header::BlockHeader;
 use edr_chain_config::ChainConfig;
 use edr_chain_spec::TransactionValidation;
 use edr_chain_spec_block::{BlockChainSpec, SyncBlockChainSpec};
-use edr_chain_spec_observable::ObservableChainSpec;
+use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_chain_spec_rpc::{RpcChainSpec, RpcEthBlock, RpcTransaction, RpcTypeFrom};
 use edr_eip1559::BaseFeeParams;
@@ -40,7 +40,7 @@ pub trait ProviderChainSpec: BlockChainSpec<
             EthBlockData<Self::SignedTransaction>,
             Error: Send + Sync + std::error::Error,
         >,
-    > + ObservableChainSpec
+    > + ExecutionChainSpec
 {
     /// Returns the chain configurations for this chain type.
     fn chain_configs() -> &'static HashMap<u64, ChainConfig<Self::ProtocolHardfork>>;

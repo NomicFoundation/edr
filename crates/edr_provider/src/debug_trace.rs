@@ -5,16 +5,15 @@ use edr_block_header::BlockHeader;
 use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
 use edr_chain_spec::{ChainSpec, EvmSpecId, ExecutableTransaction as _, TransactionValidation};
 use edr_chain_spec_block::BlockChainSpec;
-use edr_chain_spec_evm::{BlockEnvTrait as _, CfgEnv, DatabaseComponentError, TransactionError};
-use edr_chain_spec_observable::ObservableChainSpec;
-use edr_evm::run;
+use edr_chain_spec_evm::{CfgEnv, DatabaseComponentError, TransactionError};
+use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_observability::{
     DebugTraceContext, DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError,
     DebugTracerError, ObservedExecution,
 };
 use edr_primitives::{HashMap, B256, U256};
 use edr_solidity::recorded_trace_arena::RecordedTraceArena;
-use edr_state_api::{DynState, StateError};
+use edr_state_api::{DynState, StateCommit as _, StateError};
 
 use crate::{
     error::{JsonRpcError, INTERNAL_ERROR, INVALID_PARAMS},
@@ -26,9 +25,10 @@ use crate::{
 #[allow(clippy::too_many_arguments)]
 pub fn debug_trace_transaction<
     'header,
-    ChainSpecT: BlockChainSpec<SignedTransaction: Clone> + ObservableChainSpec,
+    ChainSpecT: BlockChainSpec<SignedTransaction: Clone> + ExecutionChainSpec,
 >(
     blockchain: &dyn BlockHashByNumber<Error = DynBlockchainError>,
+    block_number: u64,
     // Take ownership of the state so that we can apply throw-away modifications on it
     mut state: Box<dyn DynState>,
     evm_config: CfgEnv<ChainSpecT::ProtocolHardfork>,
@@ -46,9 +46,8 @@ pub fn debug_trace_transaction<
         });
     }
 
-    let block_number = block.number();
     let block_hash = blockchain
-        .block_hash_by_number(block_number.try_into().expect("block number too large"))
+        .block_hash_by_number(block_number)
         .map_err(DebugTraceError::Blockchain)?;
 
     for (transaction_index, transaction) in transactions.into_iter().enumerate() {
@@ -90,20 +89,21 @@ pub fn debug_trace_transaction<
                 result: geth_trace,
             });
         } else {
-            run::<ChainSpecT, _, _, _>(
+            let execution = <ChainSpecT as ExecutionChainSpec>::dry_run(
                 blockchain,
-                state.as_mut(),
+                state.as_ref(),
                 evm_config.clone(),
                 transaction,
                 &block,
                 &HashMap::default(),
             )?;
+            state.commit(execution.state);
         }
     }
 
     Err(DebugTraceError::InvalidTransactionHash {
         transaction_hash: *transaction_hash,
-        block_number,
+        block_number: U256::from(block_number),
     })
 }
 

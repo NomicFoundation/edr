@@ -93,7 +93,7 @@ use crate::{
         MiningConfig, NetworkConfig, ProviderConfig,
     },
     data::{
-        call::BlockEnvWithZeroBaseFee,
+        call::header_with_zero_base_fee,
         gas::{compute_rewards, EstimateGasResult},
     },
     debug_trace::{debug_trace_transaction, DebugTraceResultWithCallTraces},
@@ -2005,11 +2005,12 @@ where
 
         let scheduled_blob_params = self.scheduled_blob_params().cloned();
         self.execute_in_block_context(Some(block_spec), move |blockchain, block, state| {
-            let block_env = BlockEnvWithZeroBaseFee::new(ChainSpecT::BlockEnv::new_block_env(
-                block.block_header(),
+            let header = header_with_zero_base_fee(block.block_header());
+            let block_env = ChainSpecT::BlockEnv::new_block_env(
+                &header,
                 cfg_env.spec.clone(),
                 scheduled_blob_params.as_ref(),
-            ));
+            );
 
             let mut cfg_env = cfg_env;
             set_guarantees(&mut cfg_env);
@@ -2504,14 +2505,10 @@ where
         self.execute_in_block_context(Some(block_spec), |blockchain, block, state| {
             let state_overrider = StateRefOverrider::new(state_overrides, state.as_ref());
 
-            let block_env = ChainSpecT::BlockEnv::new_block_env(
-                block.block_header(),
-                cfg_env.spec.clone(),
-                scheduled_blob_params.as_ref(),
-            );
             let observed_execution = call::run_call::<ChainSpecT, _, _>(
                 blockchain,
-                block_env,
+                block.block_header(),
+                scheduled_blob_params.as_ref(),
                 state_overrider,
                 cfg_env,
                 transaction.clone(),
@@ -2822,6 +2819,7 @@ where
 
                 debug_trace_transaction::<ChainSpecT>(
                     blockchain,
+                    header.number,
                     state.clone(),
                     cfg_env,
                     tracing_options,
@@ -3757,15 +3755,10 @@ mod tests {
                         inner: StateRefOverrider::new(&state_overrides, state.as_ref()),
                         fail_read,
                     };
-                    let block_env =
-                        <L1ChainSpec as edr_chain_spec::BlockEnvChainSpec>::BlockEnv::new_block_env(
-                            block.block_header(),
-                            cfg_env.spec,
-                            scheduled_blob_params.as_ref(),
-                        );
                     call::run_call::<L1ChainSpec, _, _>(
                         blockchain,
-                        block_env,
+                        block.block_header(),
+                        scheduled_blob_params.as_ref(),
                         state,
                         cfg_env,
                         transaction,
