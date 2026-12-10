@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use edr_block_api::{sync::SyncBlock, GenesisBlockFactory, GenesisBlockOptions};
-use edr_block_header::{blob_params_for_hardfork, BlockConfig, BlockHeader, HeaderAndEvmSpec};
+use edr_block_header::{BlockConfig, BlockHeader, HeaderAndEvmSpec};
 use edr_block_local::EthLocalBlock;
 use edr_block_remote::FetchRemoteReceiptError;
 use edr_chain_config::ChainConfig;
@@ -29,6 +29,7 @@ use edr_chain_spec_rpc::{RpcBlockChainSpec, RpcChainSpec};
 use edr_eip1559::BaseFeeParams;
 use edr_eip7892::ScheduledBlobParams;
 use edr_primitives::{Address, Bytes, HashMap, B256, U256};
+use edr_protocol::blob::{blob_excess_gas_and_price, blob_params_for_hardfork};
 use edr_provider::{time::TimeSinceEpoch, ProviderSpec, TransactionFailureReason};
 use edr_receipt::{log::FilterLog, ExecutionReceiptChainSpec};
 use edr_state_api::StateDiff;
@@ -116,12 +117,7 @@ impl<'header, BlockHeaderT: BlockEnvForHardfork<edr_chain_l1::Hardfork>> BlockEn
                     self.inner.scheduled_blob_params,
                 );
 
-                let update_fraction = blob_params
-                    .update_fraction
-                    .try_into()
-                    .expect("blob update fraction is too large");
-
-                Some(BlobExcessGasAndPrice::new(0u64, update_fraction))
+                Some(blob_excess_gas_and_price(0u64, &blob_params))
             } else {
                 None
             }
@@ -410,13 +406,7 @@ mod tests {
         );
         assert_eq!(
             block.blob_excess_gas_and_price(),
-            Some(BlobExcessGasAndPrice::new(
-                0u64,
-                BlobParams::cancun()
-                    .update_fraction
-                    .try_into()
-                    .expect("blob update fraction is too large")
-            ))
+            Some(blob_excess_gas_and_price(0u64, &BlobParams::cancun()))
         );
     }
 
@@ -430,13 +420,7 @@ mod tests {
         );
         assert_eq!(
             block.blob_excess_gas_and_price(),
-            Some(BlobExcessGasAndPrice::new(
-                0u64,
-                BlobParams::prague()
-                    .update_fraction
-                    .try_into()
-                    .expect("blob update fraction is too large")
-            ))
+            Some(blob_excess_gas_and_price(0u64, &BlobParams::prague()))
         );
     }
 
@@ -450,13 +434,7 @@ mod tests {
         );
         assert_eq!(
             block.blob_excess_gas_and_price(),
-            Some(BlobExcessGasAndPrice::new(
-                0u64,
-                BlobParams::osaka()
-                    .update_fraction
-                    .try_into()
-                    .expect("blob update fraction is too large")
-            ))
+            Some(blob_excess_gas_and_price(0u64, &BlobParams::osaka()))
         );
     }
 

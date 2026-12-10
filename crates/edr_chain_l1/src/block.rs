@@ -10,8 +10,7 @@ use edr_block_builder_api::{
     PrecompileFn, WrapDatabaseRef,
 };
 use edr_block_header::{
-    blob_params_for_hardfork, BlobGas, BlockConfig, HeaderAndEvmSpec, HeaderOverrides,
-    PartialHeader, Withdrawal,
+    BlobGas, BlockConfig, HeaderAndEvmSpec, HeaderOverrides, PartialHeader, Withdrawal,
 };
 use edr_block_local::EthLocalBlock;
 use edr_chain_spec::{
@@ -30,6 +29,7 @@ use edr_primitives::{
     keccak256, Address, Bloom, HashMap, HashSet, B256, KECCAK_NULL_RLP, KECCAK_RLP_EMPTY_ARRAY,
     U256,
 };
+use edr_protocol::blob::blob_params_for_hardfork;
 use edr_receipt::{
     log::{ExecutionLog, FilterLog},
     ExecutionReceipt, ExecutionReceiptChainSpec, MapReceiptLogs, ReceiptTrait, TransactionReceipt,

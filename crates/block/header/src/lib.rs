@@ -1,7 +1,6 @@
 mod overrides;
 
 pub use alloy_eips::eip4895::Withdrawal;
-use alloy_eips::eip7840::BlobParams;
 use alloy_trie::root::ordered_trie_root;
 use edr_chain_spec::{
     BlobExcessGasAndPrice, BlockEnvConstructor, BlockEnvForHardfork, BlockEnvTrait, EvmSpecId,
@@ -14,6 +13,7 @@ use edr_primitives::{
     b256, keccak256, Address, Bloom, Bytes, B256, B64, KECCAK_NULL_RLP, KECCAK_RLP_EMPTY_ARRAY,
     U256,
 };
+use edr_protocol::blob::{blob_excess_gas_and_price, blob_params_for_hardfork};
 
 pub use self::overrides::HeaderOverrides;
 
@@ -128,26 +128,6 @@ impl BlockHeader {
     }
 }
 
-pub fn blob_params_for_hardfork(
-    evm_spec_id: EvmSpecId,
-    timestamp: u64,
-    scheduled_blob_params: Option<&ScheduledBlobParams>,
-) -> BlobParams {
-    if evm_spec_id >= EvmSpecId::OSAKA {
-        if let Some(blob_param) = scheduled_blob_params
-            .and_then(|params| params.active_scheduled_params_at_timestamp(timestamp))
-        {
-            *blob_param
-        } else {
-            BlobParams::osaka()
-        }
-    } else if evm_spec_id >= EvmSpecId::PRAGUE {
-        BlobParams::prague()
-    } else {
-        BlobParams::cancun()
-    }
-}
-
 /// Calculates the blob excess gas and price for the specified [`EvmSpecId`].
 fn blob_excess_gas_and_price_for_evm_spec(
     blob_gas: &BlobGas,
@@ -157,13 +137,7 @@ fn blob_excess_gas_and_price_for_evm_spec(
 ) -> BlobExcessGasAndPrice {
     let blob_params = blob_params_for_hardfork(evm_spec_id, timestamp, scheduled_blob_params);
 
-    BlobExcessGasAndPrice::new(
-        blob_gas.excess_gas,
-        blob_params
-            .update_fraction
-            .try_into()
-            .expect("blob update fraction is too large"),
-    )
+    blob_excess_gas_and_price(blob_gas.excess_gas, &blob_params)
 }
 
 impl<HardforkT: Into<EvmSpecId>> BlockEnvForHardfork<HardforkT> for BlockHeader {
@@ -745,10 +719,7 @@ pub fn calculate_next_base_fee_per_blob_gas<HardforkT: Into<EvmSpecId>>(
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        str::FromStr,
-        time::{Duration, SystemTime, UNIX_EPOCH},
-    };
+    use std::str::FromStr;
 
     use alloy_rlp::Decodable as _;
     use edr_primitives::{hex, KECCAK_RLP_EMPTY_ARRAY};
@@ -1019,61 +990,6 @@ mod tests {
         let encoded = alloy_rlp::encode(&header);
         assert_eq!(encoded, expected_encoding);
         assert_eq!(header.hash(), expected_hash);
-    }
-
-    fn to_timestamp(time: SystemTime) -> u64 {
-        time.duration_since(UNIX_EPOCH).unwrap().as_secs()
-    }
-    const ONE_HOUR: Duration = Duration::from_secs(60 * 60);
-    const ONE_DAY: Duration = Duration::from_secs(60 * 6 * 24);
-
-    #[test]
-    fn test_blob_params_for_hardfork_should_not_return_bpo_values_before_osaka() {
-        let now = to_timestamp(SystemTime::now());
-        let an_hour_ago = to_timestamp(SystemTime::now().checked_sub(ONE_HOUR).unwrap());
-        let scheduled_blob_params: ScheduledBlobParams =
-            vec![(an_hour_ago, BlobParams::bpo1())].into();
-        let blob_params =
-            blob_params_for_hardfork(EvmSpecId::PRAGUE, now, Some(&scheduled_blob_params));
-        assert_eq!(blob_params, BlobParams::prague());
-    }
-
-    #[test]
-    fn test_blob_params_for_hardfork_should_not_return_bpo_values_after_osaka_if_not_activated_yet()
-    {
-        let now = to_timestamp(SystemTime::now());
-        let in_one_hour = to_timestamp(SystemTime::now().checked_add(ONE_HOUR).unwrap());
-        let scheduled_blob_params: ScheduledBlobParams =
-            vec![(in_one_hour, BlobParams::bpo1())].into();
-        let blob_params =
-            blob_params_for_hardfork(EvmSpecId::OSAKA, now, Some(&scheduled_blob_params));
-        assert_eq!(blob_params, BlobParams::osaka());
-    }
-
-    #[test]
-    fn test_blob_params_for_hardfork_should_return_bpo_values_after_osaka_if_activated() {
-        let now = to_timestamp(SystemTime::now());
-        let an_hour_ago = to_timestamp(SystemTime::now().checked_sub(ONE_HOUR).unwrap());
-        let scheduled_blob_params: ScheduledBlobParams =
-            vec![(an_hour_ago, BlobParams::bpo1())].into();
-        let blob_params =
-            blob_params_for_hardfork(EvmSpecId::OSAKA, now, Some(&scheduled_blob_params));
-        assert_eq!(blob_params, BlobParams::bpo1());
-    }
-
-    #[test]
-    fn test_blob_params_for_hardfork_should_return_more_recent_activated_param() {
-        let now = to_timestamp(SystemTime::now());
-        let an_hour_ago = to_timestamp(SystemTime::now().checked_sub(ONE_HOUR).unwrap());
-        let a_day_ago = to_timestamp(SystemTime::now().checked_sub(ONE_DAY).unwrap());
-        let scheduled_blob_params: ScheduledBlobParams = vec![
-            (an_hour_ago, BlobParams::bpo2()),
-            (a_day_ago, BlobParams::bpo1()),
-        ]
-        .into();
-        let blob_params =
-            blob_params_for_hardfork(EvmSpecId::OSAKA, now, Some(&scheduled_blob_params));
-        assert_eq!(blob_params, BlobParams::bpo2());
     }
 
     fn partial_header_with_hardfork(

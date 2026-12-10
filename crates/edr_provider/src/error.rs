@@ -20,8 +20,9 @@ use edr_chain_spec_evm::{result::ExecutionResult, DatabaseComponentError, Transa
 use edr_eth::{filter::SubscriptionType, BlockSpec, BlockTag};
 use edr_mem_pool::MemPoolAddTransactionError;
 use edr_primitives::{hex, Address, Bytes, HashMap, HashSet, B256, U256};
+use edr_protocol::transaction::IntrinsicGasError;
 use edr_rpc_eth::{client::RpcClientError, error::HttpError, jsonrpc};
-use edr_runtime::{overrides::AccountOverrideConversionError, transaction};
+use edr_runtime::overrides::AccountOverrideConversionError;
 use edr_signer::SignatureError;
 use edr_solidity::{
     contract_decoder::{ContractDecoder, ContractDecoderError},
@@ -39,6 +40,18 @@ use crate::{
     time::TimeSinceEpoch,
     ProviderSpec,
 };
+
+/// An error that occurred while validating a transaction before it's sent or
+/// run.
+#[derive(Debug, thiserror::Error)]
+pub enum TransactionCreationError {
+    /// Creating contract without any data.
+    #[error("Contract creation without any data provided")]
+    ContractMissingData,
+    /// The transaction doesn't meet the protocol's intrinsic gas rule.
+    #[error(transparent)]
+    IntrinsicGas(#[from] IntrinsicGasError),
+}
 
 pub(crate) const INVALID_INPUT: i16 = -32000;
 pub(crate) const INTERNAL_ERROR: i16 = -32603;
@@ -367,7 +380,7 @@ pub enum ProviderError<
     TimestampEqualsPrevious { proposed: u64 },
     /// An error occurred while creating a pending transaction.
     #[error(transparent)]
-    TransactionCreationError(#[from] transaction::CreationError),
+    TransactionCreationError(#[from] TransactionCreationError),
     /// `eth_sendTransaction` failed and
     /// [`crate::config::Provider::bail_on_call_failure`] was enabled
     #[error(transparent)]
