@@ -7,7 +7,7 @@ import "cheats/Vm.sol";
 contract ShanghaiCompat is DSTest {
     Vm constant vm = Vm(HEVM_ADDRESS);
 
-    function testPush0() public {
+    function testPush0() public virtual {
         address target = address(uint160(uint256(0xc4f3)));
 
         bytes memory bytecode = hex"365f5f37365ff3";
