@@ -102,7 +102,7 @@ impl EvmChainSpec for L1ChainSpec {
         EthPrecompiles::new(hardfork.into())
     }
 
-    fn dry_run<
+    fn dry_run_without_inspector<
         BlockEnvT: BlockEnvTrait,
         DatabaseT: Database,
         PrecompileProviderT: PrecompileProvider<

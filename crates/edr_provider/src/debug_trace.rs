@@ -89,7 +89,7 @@ pub fn debug_trace_transaction<
                 result: geth_trace,
             });
         } else {
-            let execution = <ChainSpecT as ExecutionChainSpec>::dry_run(
+            let execution = ChainSpecT::dry_run(
                 blockchain,
                 state.as_ref(),
                 evm_config.clone(),

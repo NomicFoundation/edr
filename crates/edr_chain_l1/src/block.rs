@@ -458,8 +458,7 @@ impl<
 
             (execution, Some(observed))
         } else {
-            // Qualified, as `EvmChainSpec::dry_run` also applies.
-            let execution = <ChainSpecT as ExecutionChainSpec>::dry_run(
+            let execution = ChainSpecT::dry_run(
                 self.blockchain,
                 &self.state,
                 self.cfg.clone(),

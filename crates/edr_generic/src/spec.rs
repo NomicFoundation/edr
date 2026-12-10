@@ -179,7 +179,7 @@ impl EvmChainSpec for GenericChainSpec {
         <L1ChainSpec as EvmChainSpec>::new_precompile_provider::<BlockT, DatabaseT>(hardfork)
     }
 
-    fn dry_run<
+    fn dry_run_without_inspector<
         BlockT: BlockEnvTrait,
         DatabaseT: Database,
         PrecompileProviderT: PrecompileProvider<
