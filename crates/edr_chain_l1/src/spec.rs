@@ -2,9 +2,7 @@ use std::sync::Arc;
 
 use alloy_rlp::RlpEncodable;
 use edr_block_api::{sync::SyncBlock, GenesisBlockFactory, GenesisBlockOptions};
-use edr_block_header::{
-    calculate_next_base_fee_per_gas, BlockConfig, BlockHeader, HeaderAndEvmSpec,
-};
+use edr_block_header::{calculate_next_base_fee_per_gas, BlockConfig, BlockHeader};
 use edr_block_local::{EthLocalBlock, LocalBlockCreationError};
 use edr_block_remote::FetchRemoteReceiptError;
 use edr_blockchain_api::BlockHashByNumber;
@@ -19,7 +17,8 @@ use edr_chain_spec_evm::{
     interpreter::InterpreterResult,
     to_evm_cfg_env, BlockEnvTrait, CfgEnv, Context, ContextForChainSpec, Database,
     DatabaseComponentError, Evm, EvmChainSpec, ExecuteEvm as _, ExecutionResultAndState,
-    InspectEvm as _, Inspector, Journal, LocalContext, PrecompileProvider, TransactionError,
+    HeaderAndEvmSpec, InspectEvm as _, Inspector, Journal, LocalContext, PrecompileProvider,
+    TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;

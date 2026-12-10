@@ -2994,6 +2994,7 @@ version = "0.3.8"
 dependencies = [
  "edr_chain_spec",
  "edr_database_components",
+ "edr_eip7892",
  "edr_primitives",
  "revm-context",
  "revm-handler",
@@ -3590,6 +3591,7 @@ dependencies = [
  "edr_eip7892",
  "edr_primitives",
  "edr_transaction",
+ "revm-context-interface",
  "revm-handler",
  "revm-interpreter",
  "thiserror 2.0.21",

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use edr_block_api::{sync::SyncBlock, GenesisBlockFactory, GenesisBlockOptions};
-use edr_block_header::{BlockConfig, BlockHeader, HeaderAndEvmSpec};
+use edr_block_header::{BlockConfig, BlockHeader};
 use edr_block_local::EthLocalBlock;
 use edr_block_remote::FetchRemoteReceiptError;
 use edr_blockchain_api::BlockHashByNumber;
@@ -13,16 +13,16 @@ use edr_chain_l1::{
     L1ChainSpec, L1_GENESIS_BLOCK_EXTRA_DATA,
 };
 use edr_chain_spec::{
-    BlobExcessGasAndPrice, BlockEnvChainSpec, BlockEnvConstructor, BlockEnvForHardfork,
-    BlockEnvTrait, ChainSpec, ContextChainSpec, EvmHardforkChainSpec, EvmSpecId,
-    ProtocolHardforkChainSpec, TransactionValidation,
+    BlobExcessGasAndPrice, BlockEnvChainSpec, BlockEnvConstructor, BlockEnvForHardfork, ChainSpec,
+    ContextChainSpec, EvmHardforkChainSpec, EvmSpecId, ProtocolHardforkChainSpec,
+    TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
-    handler::EthInstructions, to_evm_cfg_env, CfgEnv, Context, ContextForChainSpec, Database,
-    DatabaseComponentError, Evm, EvmChainSpec, ExecuteEvm as _, ExecutionResultAndState,
-    InspectEvm as _, Inspector, InterpreterResult, Journal, JournalTrait as _, LocalContext,
-    PrecompileProvider, TransactionError,
+    handler::EthInstructions, to_evm_cfg_env, BlockEnvTrait, CfgEnv, Context, ContextForChainSpec,
+    Database, DatabaseComponentError, Evm, EvmChainSpec, ExecuteEvm as _, ExecutionResultAndState,
+    HeaderAndEvmSpec, InspectEvm as _, Inspector, InterpreterResult, Journal, JournalTrait as _,
+    LocalContext, PrecompileProvider, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;
