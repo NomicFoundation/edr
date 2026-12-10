@@ -98,8 +98,13 @@ pub fn dry_run<
         custom_precompiles.clone(),
     );
 
-    let result =
-        EvmChainSpecT::dry_run(block, cfg, transaction, database, &mut precompile_provider)?;
+    let result = EvmChainSpecT::dry_run_without_inspector(
+        block,
+        cfg,
+        transaction,
+        database,
+        &mut precompile_provider,
+    )?;
 
     Ok(ExecutionResultAndStateWithMetadata::new(
         result,

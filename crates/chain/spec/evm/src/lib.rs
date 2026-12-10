@@ -70,7 +70,7 @@ pub trait EvmChainSpec:
     /// Runs a transaction inside the chain's EVM without committing the
     /// changes.
     #[allow(clippy::type_complexity)]
-    fn dry_run<
+    fn dry_run_without_inspector<
         BlockT: BlockEnvTrait,
         DatabaseT: Database,
         PrecompileProviderT: PrecompileProvider<

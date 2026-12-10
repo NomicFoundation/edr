@@ -130,7 +130,7 @@ impl EvmChainSpec for OpChainSpec {
         OpPrecompiles::new_with_spec(hardfork.into())
     }
 
-    fn dry_run<
+    fn dry_run_without_inspector<
         BlockT: revm_context::Block,
         DatabaseT: Database,
         PrecompileProviderT: PrecompileProvider<
