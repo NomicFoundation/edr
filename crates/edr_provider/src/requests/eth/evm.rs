@@ -46,7 +46,7 @@ pub fn handle_mine_request<
 
     let include_call_traces = data.include_call_traces();
     let traces = mine_block_result
-        .transaction_inspector_data
+        .transactions_observed_data
         .into_iter()
         .zip(mine_block_result.transaction_results)
         .filter_map(|(observed_data, transaction_result)| {

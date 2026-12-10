@@ -149,7 +149,7 @@ where
 
     fn log_interval_mined(
         &mut self,
-        mining_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        mining_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.collector
             .log_interval_mined(mining_result)
@@ -160,7 +160,7 @@ where
 
     fn log_mined_block(
         &mut self,
-        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>],
+        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT>],
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.collector.log_mined_blocks(mining_results)?;
 
@@ -170,7 +170,7 @@ where
     fn log_send_transaction(
         &mut self,
         transaction: &ChainSpecT::SignedTransaction,
-        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>],
+        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT>],
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.collector
             .log_send_transaction(transaction, mining_results)?;
@@ -365,7 +365,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     pub fn log_mined_blocks(
         &mut self,
-        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>],
+        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT>],
     ) -> Result<(), LoggerError> {
         let num_results = mining_results.len();
         for (idx, mining_result) in mining_results.iter().enumerate() {
@@ -395,7 +395,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     pub fn log_interval_mined(
         &mut self,
-        mining_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        mining_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
     ) -> Result<(), LoggerError> {
         let block_header = mining_result.block.block_header();
         let block_number = block_header.number;
@@ -440,7 +440,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
     pub fn log_send_transaction(
         &mut self,
         transaction: &ChainSpecT::SignedTransaction,
-        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>],
+        mining_results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT>],
     ) -> Result<(), LoggerError> {
         if !mining_results.is_empty() {
             self.state = LoggingState::Empty;
@@ -451,7 +451,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
                     izip!(
                         result.block.transactions(),
                         result.transaction_results.iter(),
-                        result.transaction_inspector_data.iter(),
+                        result.transactions_observed_data.iter(),
                     )
                     .find(|(block_transaction, _, _)| {
                         *block_transaction.transaction_hash() == *transaction.transaction_hash()
@@ -540,7 +540,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     fn log_auto_mined_block_results(
         &mut self,
-        results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>],
+        results: &[MineBlockResultWithMetadataForChainSpec<ChainSpecT>],
         sent_transaction_hash: &B256,
     ) -> Result<(), LoggerError> {
         for result in results {
@@ -558,13 +558,13 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     fn log_block_from_auto_mine(
         &mut self,
-        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         transaction_hash_to_highlight: &edr_primitives::B256,
     ) -> Result<(), LoggerError> {
         let MineBlockResultWithMetadata {
             block,
             precompile_addresses,
-            transaction_inspector_data,
+            transactions_observed_data,
             transaction_results,
             ..
         } = result;
@@ -573,7 +573,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let num_transactions = transactions.len();
 
         debug_assert_eq!(num_transactions, transaction_results.len());
-        debug_assert_eq!(num_transactions, transaction_inspector_data.len());
+        debug_assert_eq!(num_transactions, transactions_observed_data.len());
 
         let block_header = block.block_header();
 
@@ -587,7 +587,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
                     0..num_transactions,
                     transactions,
                     transaction_results,
-                    transaction_inspector_data
+                    transactions_observed_data
                 ) {
                     let should_highlight_hash =
                         *transaction.transaction_hash() == *transaction_hash_to_highlight;
@@ -847,12 +847,12 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
     /// Logs the result of interval mining a block.
     fn log_interval_mined_block(
         &mut self,
-        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
     ) -> Result<(), LoggerError> {
         let MineBlockResultWithMetadata {
             block,
             precompile_addresses,
-            transaction_inspector_data,
+            transactions_observed_data,
             transaction_results,
             ..
         } = result;
@@ -861,7 +861,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let num_transactions = transactions.len();
 
         debug_assert_eq!(num_transactions, transaction_results.len());
-        debug_assert_eq!(num_transactions, transaction_inspector_data.len());
+        debug_assert_eq!(num_transactions, transactions_observed_data.len());
 
         let block_header = block.block_header();
 
@@ -875,7 +875,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
                     0..num_transactions,
                     transactions,
                     transaction_results,
-                    transaction_inspector_data
+                    transactions_observed_data
                 ) {
                     logger.log_block_transaction(
                         transaction,
@@ -895,13 +895,13 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     fn log_hardhat_mined_block(
         &mut self,
-        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
     ) -> Result<(), LoggerError> {
         let MineBlockResultWithMetadata {
             block,
             transaction_results,
             precompile_addresses,
-            transaction_inspector_data,
+            transactions_observed_data,
             ..
         } = result;
 
@@ -909,7 +909,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let num_transactions = transactions.len();
 
         debug_assert_eq!(num_transactions, transaction_results.len());
-        debug_assert_eq!(num_transactions, transaction_inspector_data.len());
+        debug_assert_eq!(num_transactions, transactions_observed_data.len());
 
         self.indented(|logger| {
             if transactions.is_empty() {
@@ -927,7 +927,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
                             0..num_transactions,
                             transactions,
                             transaction_results,
-                            transaction_inspector_data
+                            transactions_observed_data
                         ) {
                             logger.log_block_transaction(
                                 transaction,
@@ -987,7 +987,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     fn log_currently_sent_transaction(
         &mut self,
-        block_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        block_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         transaction: &ChainSpecT::SignedTransaction,
         transaction_result: &ExecutionResult<ChainSpecT::HaltReason>,
         transaction_observed_data: &EvmObservedData,
@@ -1011,11 +1011,11 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     fn log_single_transaction_mining_result(
         &mut self,
-        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         transaction: &ChainSpecT::SignedTransaction,
     ) -> Result<(), LoggerError> {
         let observed_data = result
-            .transaction_inspector_data
+            .transactions_observed_data
             .first()
             .expect("A transaction exists, so the observed data must exist as well.");
 
@@ -1031,7 +1031,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
 
     fn log_transaction(
         &mut self,
-        block_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        block_result: &MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         transaction: &ChainSpecT::SignedTransaction,
         transaction_result: &ExecutionResult<ChainSpecT::HaltReason>,
         transaction_observed_data: &EvmObservedData,

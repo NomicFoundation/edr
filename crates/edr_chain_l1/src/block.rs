@@ -20,10 +20,12 @@ use edr_chain_spec::{
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
     config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
-    ExecutionResultAndState, Inspector, TransactionError,
+    ExecutionResultAndState, TransactionError,
 };
+use edr_chain_spec_observable::ObservableChainSpec;
 use edr_chain_spec_receipt::ReceiptConstructor;
-use edr_evm::{dry_run, dry_run_with_inspector};
+use edr_evm::dry_run;
+use edr_observability::{EvmObservedData, EvmObserverConfig, ObservedExecution};
 use edr_precompile::OverriddenPrecompileProvider;
 use edr_primitives::{
     keccak256, Address, Bloom, HashMap, HashSet, B256, KECCAK_NULL_RLP, KECCAK_RLP_EMPTY_ARRAY,
@@ -86,6 +88,8 @@ pub struct EthBlockBuilder<
     // Set of all unique precompile addresses. We collect this once during construction as their
     // creation should be deterministic.
     precompile_addresses: HashSet<Address>,
+    observer_config: Option<EvmObserverConfig>,
+    transactions_observed_data: Option<Vec<EvmObservedData>>,
     _phantom: PhantomData<fn() -> (EvmChainSpecT, ExecutionReceiptBuilderT)>,
     // Net cumulative gas used (after refunds), tracked separately because from Amsterdam
     // (EIP-7778) the header's `gas_used` is gross (before refunds).
@@ -317,6 +321,7 @@ impl<
         inputs: BlockInputs,
         mut overrides: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
         custom_precompiles: &'builder HashMap<Address, PrecompileFn>,
+        observer_config: Option<EvmObserverConfig>,
     ) -> Result<
         Self,
         BlockBuilderCreationError<
@@ -400,12 +405,15 @@ impl<
             withdrawals: inputs.withdrawals,
             custom_precompiles,
             precompile_addresses,
+            transactions_observed_data: observer_config.as_ref().map(|_| Vec::new()),
+            observer_config,
             _phantom: PhantomData,
             cumulative_gas_used: 0,
         })
     }
 
-    /// Tries to add a transaction to the block.
+    /// Tries to add a transaction to the block, observing its execution if the
+    /// builder was created with an observer.
     #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
     pub fn add_transaction(
         &mut self,
@@ -416,74 +424,9 @@ impl<
             ChainSpecT,
             DatabaseComponentError<BlockchainErrorT, StateError>,
         >,
-    > {
-        self.validate_transaction(&transaction)?;
-
-        let block_env = HeaderAndEvmSpec::new_block_env(
-            &self.header,
-            self.cfg.spec.clone(),
-            self.block_config.scheduled_blob_params.as_ref(),
-        );
-
-        let receipt_builder =
-            ExecutionReceiptBuilderT::new_receipt_builder(&self.state, &transaction).map_err(
-                |error| {
-                    BlockTransactionError::Transaction(TransactionError::Database(
-                        DatabaseComponentError::State(error),
-                    ))
-                },
-            )?;
-
-        let transaction_result = dry_run::<ChainSpecT, _, _, _>(
-            self.blockchain,
-            &self.state,
-            self.cfg.clone(),
-            transaction.clone(),
-            block_env,
-            self.custom_precompiles,
-        )?;
-
-        self.add_transaction_result(
-            receipt_builder,
-            transaction,
-            transaction_result.into_result_and_state(),
-        );
-
-        Ok(())
-    }
-    /// Tries to add a transaction to the block.
-    #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
-    pub fn add_transaction_with_inspector<InspectorT>(
-        &mut self,
-        transaction: ChainSpecT::SignedTransaction,
-        extension: &mut InspectorT,
-    ) -> Result<
-        (),
-        BlockTransactionErrorForChainSpec<
-            ChainSpecT,
-            DatabaseComponentError<BlockchainErrorT, StateError>,
-        >,
     >
     where
-        InspectorT: for<'inspector> Inspector<
-            ContextForChainSpec<
-                ChainSpecT,
-                ChainSpecT::BlockEnv<'inspector, PartialHeader>,
-                WrapDatabaseRef<
-                    DatabaseComponents<
-                        &'inspector dyn Blockchain<
-                            BlockReceiptT,
-                            BlockT,
-                            BlockchainErrorT,
-                            ChainSpecT::ProtocolHardfork,
-                            LocalBlockT,
-                            ChainSpecT::SignedTransaction,
-                        >,
-                        &'inspector dyn DynState,
-                    >,
-                >,
-            >,
-        >,
+        ChainSpecT: ObservableChainSpec,
     {
         self.validate_transaction(&transaction)?;
 
@@ -502,25 +445,49 @@ impl<
                 },
             )?;
 
-        let transaction_result = dry_run_with_inspector::<ChainSpecT, _, _, _, _>(
-            self.blockchain,
-            self.state.as_ref(),
-            self.cfg.clone(),
-            transaction.clone(),
-            block_env,
-            self.custom_precompiles,
-            extension,
-        )
-        .map_err(BlockTransactionError::from)?;
+        let (execution, observed) = if let Some(observer_config) = &self.observer_config {
+            let ObservedExecution {
+                execution,
+                observed,
+            } = ChainSpecT::dry_run_observed(
+                self.blockchain,
+                self.state.as_ref(),
+                self.cfg.clone(),
+                transaction.clone(),
+                block_env,
+                self.custom_precompiles,
+                observer_config.clone(),
+            )?;
+
+            (execution, Some(observed))
+        } else {
+            let execution = dry_run::<ChainSpecT, _, _, _>(
+                self.blockchain,
+                &self.state,
+                self.cfg.clone(),
+                transaction.clone(),
+                block_env,
+                self.custom_precompiles,
+            )?;
+
+            (execution, None)
+        };
 
         self.add_transaction_result(
             receipt_builder,
             transaction,
-            transaction_result.into_result_and_state(),
+            execution.into_result_and_state(),
         );
+
+        if let (Some(observed_data), Some(observed)) =
+            (self.transactions_observed_data.as_mut(), observed)
+        {
+            observed_data.push(observed);
+        }
 
         Ok(())
     }
+
     fn add_transaction_result(
         &mut self,
         receipt_builder: ExecutionReceiptBuilderT,
@@ -762,6 +729,7 @@ impl<
                 transaction_results: self.transaction_results,
             },
             precompile_addresses: self.precompile_addresses,
+            transactions_observed_data: self.transactions_observed_data,
         })
     }
 }
@@ -812,6 +780,7 @@ impl<
         // type. `GenericChainSpec` shares it, as it reuses `L1Hardfork`.
         ChainSpecT: BlockChainSpec<ProtocolHardfork = Hardfork>
             + BlockEnvChainSpec
+            + ObservableChainSpec
             + EvmChainSpec<
                 Context: Default,
                 SignedTransaction: Clone + ExecutableTransaction + alloy_rlp::Encodable,
@@ -868,6 +837,7 @@ impl<
         inputs: BlockInputs,
         overrides: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
         custom_precompiles: &'builder HashMap<Address, PrecompileFn>,
+        observer_config: Option<EvmObserverConfig>,
     ) -> Result<
         Self,
         BlockBuilderCreationError<
@@ -884,6 +854,7 @@ impl<
             inputs,
             overrides,
             custom_precompiles,
+            observer_config,
         )
         .map(|eth| Self { eth })
     }
@@ -907,42 +878,6 @@ impl<
         >,
     > {
         self.eth.add_transaction(transaction)
-    }
-
-    fn add_transaction_with_inspector<InspectorT>(
-        &mut self,
-        transaction: ChainSpecT::SignedTransaction,
-        inspector: &mut InspectorT,
-    ) -> Result<
-        (),
-        BlockTransactionError<
-            DatabaseComponentError<Self::BlockchainError, StateError>,
-            <ChainSpecT::SignedTransaction as TransactionValidation>::ValidationError,
-        >,
-    >
-    where
-        InspectorT: for<'inspector> Inspector<
-            ContextForChainSpec<
-                ChainSpecT,
-                ChainSpecT::BlockEnv<'inspector, PartialHeader>,
-                WrapDatabaseRef<
-                    DatabaseComponents<
-                        &'inspector dyn Blockchain<
-                            BlockReceiptT,
-                            BlockT,
-                            Self::BlockchainError,
-                            ChainSpecT::ProtocolHardfork,
-                            LocalBlockT,
-                            ChainSpecT::SignedTransaction,
-                        >,
-                        &'inspector dyn DynState,
-                    >,
-                >,
-            >,
-        >,
-    {
-        self.eth
-            .add_transaction_with_inspector(transaction, inspector)
     }
 
     fn finalize_block(

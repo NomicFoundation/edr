@@ -17,13 +17,14 @@ use edr_block_api::{
     Block, BlockAndTotalDifficulty, FetchBlockReceipts as _, GenesisBlockFactory,
     GenesisBlockOptions,
 };
-use edr_block_builder_api::{BuiltBlockAndState, DatabaseComponents, WrapDatabaseRef};
+use edr_block_builder_api::{BlockTransactionError, BuiltBlockAndState};
 use edr_block_header::{
     calculate_next_base_fee_per_blob_gas, BlockConfig, BlockHeader, HeaderOverrides,
 };
 use edr_block_miner::{
     mine_block, mine_block_with_single_transaction, MineBlockResultAndStateWithMetadata,
     MineBlockResultWithMetadata, MineBlockResultWithMetadataForChainSpec, MineOrdering,
+    MineTransactionError,
 };
 use edr_blockchain_api::{
     r#dyn::{DynBlockchain, DynBlockchainError},
@@ -47,9 +48,12 @@ use edr_eth::{
     reward_percentile::RewardPercentile,
     BlockSpec, BlockTag, Eip1898BlockSpec,
 };
-use edr_evm::{guaranteed_dry_run_with_inspector, ExecutionResultWithMetadata};
+use edr_evm::set_guarantees;
 use edr_gas_report::{GasReport, GasReportCreationError, SyncOnCollectedGasReportCallback};
 use edr_mem_pool::{account_next_nonce, MemPool, OrderedTransaction};
+use edr_observability::{
+    DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError, ObservedExecution,
+};
 use edr_precompile::PrecompileFn;
 use edr_primitives::{
     Address, Bytecode, Bytes, ChainId, HashMap, HashSet, StorageKey, B256, KECCAK_EMPTY, U256,
@@ -57,10 +61,7 @@ use edr_primitives::{
 use edr_protocol::transaction;
 use edr_receipt::{log::FilterLog, ExecutionReceipt, ReceiptTrait as _};
 use edr_rpc_eth::client::{EthRpcClient, EthRpcClientForChainSpec, HeaderMap};
-use edr_runtime::{
-    inspector::DualInspector,
-    overrides::{StateOverrides, StateRefOverrider},
-};
+use edr_runtime::overrides::{StateOverrides, StateRefOverrider};
 use edr_signer::{
     public_key_to_address, FakeSign as _, RecoveryMessage, Sign as _, SignatureWithRecoveryId,
 };
@@ -83,7 +84,6 @@ use indexmap::IndexMap;
 use itertools::izip;
 use lru::LruCache;
 use parking_lot::RwLock;
-use revm_inspectors::tracing::DebugInspector;
 use rpds::HashTrieMapSync;
 use tokio::runtime;
 
@@ -104,10 +104,7 @@ use crate::{
     filter::{bloom_contains_log_filter, filter_logs, Filter, FilterData, LogFilter},
     logger::SyncLogger,
     mock::SyncCallOverride,
-    observability::{
-        observe_execution, EvmObservedData, EvmObserver, EvmObserverConfig, ObservabilityConfig,
-        ObservedExecution,
-    },
+    observability::{evm_observer_config, EvmObservedData, EvmObserverConfig, ObservabilityConfig},
     pending::BlockchainWithPending,
     requests::{hardhat::rpc_types::ForkMetadata, validation::validate_transaction},
     snapshot::Snapshot,
@@ -163,16 +160,16 @@ impl<HaltReasonT: HaltReasonTrait> CallResultWithMetadata<HaltReasonT> {
     }
 }
 
-impl<HaltReasonT: HaltReasonTrait> From<ObservedExecution<ExecutionResultWithMetadata<HaltReasonT>>>
+impl<HaltReasonT: HaltReasonTrait> From<ObservedExecution<HaltReasonT>>
     for CallResultWithMetadata<HaltReasonT>
 {
-    fn from(value: ObservedExecution<ExecutionResultWithMetadata<HaltReasonT>>) -> Self {
+    fn from(value: ObservedExecution<HaltReasonT>) -> Self {
         Self {
-            address_to_executed_code: value.evm_observed_data.address_to_executed_code,
-            execution_trace: value.evm_observed_data.execution_trace,
-            console_log_inputs: value.evm_observed_data.encoded_console_logs,
-            execution_result: value.execution_result.result,
-            precompile_addresses: value.execution_result.precompile_addresses,
+            address_to_executed_code: value.observed.address_to_executed_code,
+            execution_trace: value.observed.execution_trace,
+            console_log_inputs: value.observed.encoded_console_logs,
+            execution_result: value.execution.result,
+            precompile_addresses: value.execution.precompile_addresses,
         }
     }
 }
@@ -187,8 +184,7 @@ pub type SendTransactionResultForChainSpec<ChainSpecT> = SendTransactionResult<
 #[derive(Debug)]
 pub struct SendTransactionResult<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT> {
     pub transaction_hash: B256,
-    pub mining_results:
-        Vec<MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT, EvmObservedData>>,
+    pub mining_results: Vec<MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT>>,
 }
 
 impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
@@ -207,7 +203,7 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
             .into_iter()
             .flat_map(|result| {
                 result
-                    .transaction_inspector_data
+                    .transactions_observed_data
                     .into_iter()
                     .zip(result.transaction_results)
                     .filter_map(|(observed_data, transaction_result)| {
@@ -235,7 +231,7 @@ impl<
             izip!(
                 result.block.transactions().iter(),
                 result.transaction_results.iter(),
-                result.transaction_inspector_data.iter()
+                result.transactions_observed_data.iter()
             )
             .find_map(|(transaction, exec_result, trace)| {
                 if *transaction.transaction_hash() == self.transaction_hash {
@@ -1584,18 +1580,17 @@ where
             &mut ProviderData<ChainSpecT, TimerT>,
             &EvmConfig,
             HeaderOverrides<ChainSpecT::ProtocolHardfork>,
-            &mut EvmObserver,
+            &EvmObserverConfig,
         ) -> Result<
             MineBlockResultAndStateWithMetadata<
                 <ChainSpecT as GenesisBlockFactory>::LocalBlock,
                 ChainSpecT::HaltReason,
-                EvmObservedData,
             >,
             ProviderErrorForChainSpec<ChainSpecT>,
         >,
         mut options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     ) -> Result<
-        MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         let (block_timestamp, new_offset) = self.next_block_timestamp(options.timestamp)?;
@@ -1638,7 +1633,7 @@ where
         Ok(MineBlockResultWithMetadata::new(
             block_and_total_difficulty.block,
             result.precompile_addresses,
-            result.transaction_inspector_data,
+            result.transactions_observed_data,
             result.block_and_state.transaction_results,
         ))
     }
@@ -1651,12 +1646,11 @@ where
             &mut ProviderData<ChainSpecT, TimerT>,
             &EvmConfig,
             HeaderOverrides<ChainSpecT::ProtocolHardfork>,
-            &mut EvmObserver,
+            &EvmObserverConfig,
         ) -> Result<
             MineBlockResultAndStateWithMetadata<
                 <ChainSpecT as GenesisBlockFactory>::LocalBlock,
                 ChainSpecT::HaltReason,
-                EvmObservedData,
             >,
             ProviderErrorForChainSpec<ChainSpecT>,
         >,
@@ -1665,7 +1659,6 @@ where
         MineBlockResultAndStateWithMetadata<
             <ChainSpecT as GenesisBlockFactory>::LocalBlock,
             ChainSpecT::HaltReason,
-            EvmObservedData,
         >,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
@@ -1691,12 +1684,10 @@ where
                 .or_else(|| Some(self.parent_beacon_block_root_generator.next_value()));
         }
 
-        let mut evm_observer = EvmObserver::new(EvmObserverConfig::new(
-            &self.observability,
-            self.contract_decoder.clone(),
-        ));
+        let observer_config =
+            evm_observer_config(&self.observability, self.contract_decoder.clone());
 
-        let result = mine_fn(self, &evm_config, options, &mut evm_observer)?;
+        let result = mine_fn(self, &evm_config, options, &observer_config)?;
 
         if let Some(callback) = self.observability.on_collected_gas_report_fn.as_ref() {
             let mut contract_decoder = self.contract_decoder.write();
@@ -1705,7 +1696,7 @@ where
             for (transaction, execution_result, inspector_data) in izip!(
                 result.block_and_state.block.transactions().iter(),
                 result.block_and_state.transaction_results.iter(),
-                result.transaction_inspector_data.iter()
+                result.transactions_observed_data.iter()
             ) {
                 match report.add(
                     &mut contract_decoder,
@@ -2003,14 +1994,12 @@ where
     ) -> Result<DebugTraceResultWithCallTraces, ProviderErrorForChainSpec<ChainSpecT>> {
         let cfg_env = self.create_evm_config_at_block_spec(block_spec)?;
 
-        let mut debug_inspector = DebugInspector::new(tracing_options)
-            .map_err(DebugTraceError::from_debug_inspector_creation_error)?;
-
         // Disable call overrides for `debug_traceCall`
         let observer_config = EvmObserverConfig {
             call_override: None,
-            ..EvmObserverConfig::new(&self.observability, self.contract_decoder.clone())
+            ..evm_observer_config(&self.observability, self.contract_decoder.clone())
         };
+        let include_call_traces = observer_config.include_call_traces;
 
         let custom_precompiles = self.precompile_overrides.clone();
 
@@ -2022,36 +2011,43 @@ where
                 scheduled_blob_params.as_ref(),
             ));
 
-            let observed_execution = observe_execution(&observer_config, |observer| {
-                guaranteed_dry_run_with_inspector::<ChainSpecT, _, _, _, _>(
-                    blockchain,
-                    state.as_ref(),
-                    cfg_env,
-                    transaction.clone(),
-                    &block_env,
-                    &custom_precompiles,
-                    &mut DualInspector::new(&mut debug_inspector, observer),
-                )
-                .map_err(ProviderError::RunTransaction)
+            let mut cfg_env = cfg_env;
+            set_guarantees(&mut cfg_env);
+
+            let DebugTracedExecution {
+                observed_execution:
+                    ObservedExecution {
+                        execution,
+                        observed,
+                    },
+                geth_trace,
+            } = ChainSpecT::dry_run_debug_traced(
+                blockchain,
+                state.as_ref(),
+                cfg_env,
+                transaction,
+                &block_env,
+                &custom_precompiles,
+                observer_config,
+                DebugTraceRequest {
+                    options: tracing_options,
+                    context: None,
+                },
+            )
+            .map_err(|error| match error {
+                DebugTracedExecutionError::Transaction(error) => {
+                    ProviderError::RunTransaction(error)
+                }
+                DebugTracedExecutionError::ObservedDataCollection(error) => {
+                    ProviderError::from(error)
+                }
+                error => ProviderError::DebugTrace(
+                    DebugTraceError::from_debug_traced_execution_error(error),
+                ),
             })?;
 
-            let mut database = WrapDatabaseRef(DatabaseComponents {
-                blockchain,
-                state: state.as_ref(),
-            });
-
-            let (execution_result, execution_trace) =
-                observed_execution.into_result_and_filtered_traces();
-
-            let geth_trace = debug_inspector
-                .get_result(
-                    None,
-                    &transaction,
-                    &block_env,
-                    &execution_result.into_result_and_state(),
-                    &mut database,
-                )
-                .map_err(DebugTraceError::from_debug_inspector_result_error)?;
+            let execution_trace =
+                observed.into_call_traces(include_call_traces, execution.result.is_success());
 
             Ok(DebugTraceResultWithCallTraces {
                 result: geth_trace,
@@ -2291,7 +2287,7 @@ where
         &mut self,
         options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     ) -> Result<
-        MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
+        MineBlockResultWithMetadataForChainSpec<ChainSpecT>,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         self.mine_and_commit_block_impl(Self::mine_block_with_mem_pool, options)
@@ -2304,7 +2300,7 @@ where
         number_of_blocks: u64,
         interval: u64,
     ) -> Result<
-        Vec<MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>>,
+        Vec<MineBlockResultWithMetadataForChainSpec<ChainSpecT>>,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         // There should be at least 2 blocks left for the reservation to work,
@@ -2318,9 +2314,7 @@ where
 
         let mine_block_with_interval =
             |data: &mut ProviderData<ChainSpecT, TimerT>,
-             mined_blocks: &mut Vec<
-                MineBlockResultWithMetadataForChainSpec<ChainSpecT, EvmObservedData>,
-            >|
+             mined_blocks: &mut Vec<MineBlockResultWithMetadataForChainSpec<ChainSpecT>>|
              -> Result<(), ProviderErrorForChainSpec<ChainSpecT>> {
                 let previous_timestamp = mined_blocks
                     .last()
@@ -2399,7 +2393,6 @@ where
         MineBlockResultAndStateWithMetadata<
             <ChainSpecT as GenesisBlockFactory>::LocalBlock,
             ChainSpecT::HaltReason,
-            EvmObservedData,
         >,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
@@ -2493,7 +2486,7 @@ where
 
         let custom_precompiles = self.precompile_overrides.clone();
         let observer_config =
-            EvmObserverConfig::new(&self.observability, self.contract_decoder.clone());
+            evm_observer_config(&self.observability, self.contract_decoder.clone());
 
         let gas_report_args =
             self.observability
@@ -2511,22 +2504,20 @@ where
         self.execute_in_block_context(Some(block_spec), |blockchain, block, state| {
             let state_overrider = StateRefOverrider::new(state_overrides, state.as_ref());
 
-            let observed_execution = observe_execution(&observer_config, |observer|  {
-                let block_env = ChainSpecT::BlockEnv::new_block_env(
-                    block.block_header(),
-                    cfg_env.spec.clone(),
-                    scheduled_blob_params.as_ref(),
-                );
-                call::run_call::<ChainSpecT, _, _, _>(
-                    blockchain,
-                    block_env,
-                    state_overrider,
-                    cfg_env,
-                    transaction.clone(),
-                        &custom_precompiles,
-                    observer,
-                )
-            })?;
+            let block_env = ChainSpecT::BlockEnv::new_block_env(
+                block.block_header(),
+                cfg_env.spec.clone(),
+                scheduled_blob_params.as_ref(),
+            );
+            let observed_execution = call::run_call::<ChainSpecT, _, _>(
+                blockchain,
+                block_env,
+                state_overrider,
+                cfg_env,
+                transaction.clone(),
+                &custom_precompiles,
+                &observer_config,
+            )?;
 
             if let Some(GasReportArgs {
                 callback,
@@ -2541,10 +2532,10 @@ where
                     kind,
                     input.clone(),
                     observed_execution
-                        .evm_observed_data
+                        .observed
                         .execution_trace
                         .as_call_trace_arena(),
-                    &observed_execution.evm_observed_data.address_to_executed_code,
+                    &observed_execution.observed.address_to_executed_code,
                 ) {
                     Ok(report) => report,
                     Err(GasReportCreationError::MissingCode { address }) => unreachable!(
@@ -2598,18 +2589,17 @@ where
         &mut self,
         evm_config: &EvmConfig,
         options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
-        evm_observer: &mut EvmObserver,
+        observer_config: &EvmObserverConfig,
     ) -> Result<
         MineBlockResultAndStateWithMetadata<
             <ChainSpecT as GenesisBlockFactory>::LocalBlock,
             ChainSpecT::HaltReason,
-            EvmObservedData,
         >,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         let state_to_be_modified = (*self.current_state()?).clone();
 
-        let result = mine_block::<ChainSpecT, _, _>(
+        let result = mine_block::<ChainSpecT, _>(
             self.blockchain.as_ref(),
             &self.block_config,
             state_to_be_modified,
@@ -2618,7 +2608,7 @@ where
             options,
             self.min_gas_price,
             self.mining_order,
-            Some(evm_observer),
+            observer_config,
             &self.precompile_overrides,
         )?;
 
@@ -2631,18 +2621,17 @@ where
         evm_config: &EvmConfig,
         options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
         transaction: ChainSpecT::SignedTransaction,
-        evm_observer: &mut EvmObserver,
+        observer_config: &EvmObserverConfig,
     ) -> Result<
         MineBlockResultAndStateWithMetadata<
             <ChainSpecT as GenesisBlockFactory>::LocalBlock,
             ChainSpecT::HaltReason,
-            EvmObservedData,
         >,
         ProviderErrorForChainSpec<ChainSpecT>,
     > {
         let state_to_be_modified = (*self.current_state()?).clone();
 
-        let result = mine_block_with_single_transaction::<ChainSpecT, _, _>(
+        let result = mine_block_with_single_transaction::<ChainSpecT, _>(
             self.blockchain.as_ref(),
             &self.block_config,
             state_to_be_modified,
@@ -2650,16 +2639,17 @@ where
             evm_config,
             options,
             self.min_gas_price,
-            Some(evm_observer),
+            observer_config,
             &self.precompile_overrides,
-        )?;
+        )
+        .map_err(|error| match error {
+            MineTransactionError::BlockTransaction(
+                BlockTransactionError::ObservedDataCollection(error),
+            ) => ProviderError::from(error),
+            error => error.into(),
+        })?;
 
-        let inspector_data = evm_observer.flush_and_report(&result.precompile_addresses)?;
-
-        Ok(MineBlockResultAndStateWithMetadata::new(
-            result,
-            vec![inspector_data],
-        ))
+        Ok(result)
     }
 }
 
@@ -2690,12 +2680,12 @@ where
             self.notify_subscribers_about_pending_transaction(&transaction_hash);
 
             let result = self.mine_and_commit_block_impl(
-                move |provider, config, options, evm_observer| {
+                move |provider, config, options, observer_config| {
                     provider.mine_block_with_single_transaction(
                         config,
                         options,
                         transaction,
-                        evm_observer,
+                        observer_config,
                     )
                 },
                 self.header_overrides(),
@@ -2817,7 +2807,7 @@ where
         let prev_block_spec = Some(BlockSpec::Number(prev_block_number));
         let observer_config = EvmObserverConfig {
             call_override: None,
-            ..EvmObserverConfig::new(&self.observability, self.contract_decoder.clone())
+            ..evm_observer_config(&self.observability, self.contract_decoder.clone())
         };
 
         let scheduled_blob_params = self.scheduled_blob_params().cloned();
@@ -2903,7 +2893,7 @@ where
 
         let custom_precompiles = self.precompile_overrides.clone();
         let observer_config =
-            EvmObserverConfig::new(&self.observability, self.contract_decoder.clone());
+            evm_observer_config(&self.observability, self.contract_decoder.clone());
 
         let contract_decoder = Arc::clone(&self.contract_decoder);
         let scheduled_blob_params = self.scheduled_blob_params().cloned();
@@ -3643,9 +3633,9 @@ mod tests {
             },
         )?;
 
-        assert_eq!(result.transaction_inspector_data.len(), 1);
+        assert_eq!(result.transactions_observed_data.len(), 1);
         let console_log_inputs = result
-            .transaction_inspector_data
+            .transactions_observed_data
             .into_iter()
             .next()
             .expect("There should be a transaction")
@@ -3666,10 +3656,7 @@ mod tests {
         use edr_state_api::{account::AccountInfo, State, StateError};
 
         use super::*;
-        use crate::{
-            observability::{observe_execution, ObservedExecution},
-            requests::eth::resolve_call_request,
-        };
+        use crate::requests::eth::resolve_call_request;
 
         /// The action named by the injected storage error.
         const FAILING_READ_ACTION: &str = "read the failing storage slot";
@@ -3731,8 +3718,7 @@ mod tests {
             }
         }
 
-        type ObservedCall =
-            ObservedExecution<ExecutionResultWithMetadata<edr_chain_l1::HaltReason>>;
+        type ObservedCall = ObservedExecution<edr_chain_l1::HaltReason>;
 
         /// Returns the observed `eth_call` of `OUTER_CONTRACT`, or the error
         /// that failed it. Replays the path of `run_call_impl` with a state
@@ -3761,7 +3747,7 @@ mod tests {
             let transaction = resolve_call_request(data, request, &block_spec, &state_overrides)?;
             let cfg_env = data.create_evm_config_at_block_spec(&block_spec)?;
             let observer_config =
-                EvmObserverConfig::new(&data.observability, data.contract_decoder.clone());
+                evm_observer_config(&data.observability, data.contract_decoder.clone());
             let custom_precompiles = data.precompile_overrides.clone();
             let scheduled_blob_params = data.scheduled_blob_params().cloned();
 
@@ -3771,23 +3757,21 @@ mod tests {
                         inner: StateRefOverrider::new(&state_overrides, state.as_ref()),
                         fail_read,
                     };
-                    observe_execution(&observer_config, |observer| {
-                        let block_env =
-                            <L1ChainSpec as edr_chain_spec::BlockEnvChainSpec>::BlockEnv::new_block_env(
-                                block.block_header(),
-                                cfg_env.spec,
-                                scheduled_blob_params.as_ref(),
-                            );
-                        call::run_call::<L1ChainSpec, _, _, _>(
-                            blockchain,
-                            block_env,
-                            state,
-                            cfg_env,
-                            transaction,
-                            &custom_precompiles,
-                            observer,
-                        )
-                    })
+                    let block_env =
+                        <L1ChainSpec as edr_chain_spec::BlockEnvChainSpec>::BlockEnv::new_block_env(
+                            block.block_header(),
+                            cfg_env.spec,
+                            scheduled_blob_params.as_ref(),
+                        );
+                    call::run_call::<L1ChainSpec, _, _>(
+                        blockchain,
+                        block_env,
+                        state,
+                        cfg_env,
+                        transaction,
+                        &custom_precompiles,
+                        &observer_config,
+                    )
                 })?;
 
             Ok(result)
@@ -3830,7 +3814,7 @@ mod tests {
             );
 
             let has_nested_inner_frame = observed
-                .evm_observed_data
+                .observed
                 .execution_trace
                 .as_call_trace_arena()
                 .nodes()

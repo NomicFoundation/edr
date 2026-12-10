@@ -65,14 +65,14 @@ pub trait JsonRpcError {
 
 impl<
         BlockchainErrorT,
-        CollectInspectorDataErrorT: JsonRpcError,
+        ObservedDataCollectionErrorT: JsonRpcError,
         HardforkT,
         StateErrorT,
         TransactionValidationErrorT,
     > JsonRpcError
     for MineBlockError<
         BlockchainErrorT,
-        CollectInspectorDataErrorT,
+        ObservedDataCollectionErrorT,
         HardforkT,
         StateErrorT,
         TransactionValidationErrorT,
@@ -86,7 +86,7 @@ impl<
             | MineBlockError::BlockFinalize(_)
             | MineBlockError::Blockchain(_)
             | MineBlockError::MissingPrevrandao => INVALID_INPUT,
-            MineBlockError::CollectInspectorDataError(error) => error.error_code(),
+            MineBlockError::ObservedDataCollection(error) => error.error_code(),
         }
     }
 }
