@@ -40,10 +40,10 @@ pub struct EstimateGasResult {
 
 /// Shared EVM execution context passed to all gas estimation functions.
 pub(super) struct GasCallContext<'a, ChainSpecT: ChainSpec + ProtocolHardforkChainSpec> {
+    pub block: BlockContext<'a, BlockHeader>,
     pub blockchain: &'a dyn BlockHashByNumber<Error = DynBlockchainError>,
     pub cfg_env: CfgEnv<ChainSpecT::ProtocolHardfork>,
     pub custom_precompiles: &'a HashMap<Address, PrecompileFn>,
-    pub block: BlockContext<'a, BlockHeader>,
     pub state: &'a dyn DynState,
     pub transaction: ChainSpecT::SignedTransaction,
 }

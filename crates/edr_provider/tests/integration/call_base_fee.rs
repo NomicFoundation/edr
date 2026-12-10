@@ -8,7 +8,7 @@ use edr_chain_l1::{
     L1ChainSpec,
 };
 use edr_eth::BlockSpec;
-use edr_primitives::{address, Address, Bytes, B256, U256};
+use edr_primitives::{address, Address, Bytes, B256};
 use edr_provider::{
     test_utils::{deploy_contract, get_latest_block},
     MethodInvocation, Provider, ProviderRequest,
@@ -55,7 +55,7 @@ async fn eth_call_uses_zero_base_fee() -> anyhow::Result<()> {
         )))?;
 
     let output: Bytes = response.deserialize_result()?;
-    assert_eq!(U256::from_be_slice(&output), U256::ZERO);
+    assert_eq!(output, Bytes::from(B256::ZERO));
 
     Ok(())
 }
@@ -81,7 +81,7 @@ async fn debug_trace_call_uses_zero_base_fee() -> anyhow::Result<()> {
 
     let trace: serde_json::Value = response.deserialize_result()?;
     let output: Bytes = serde_json::from_value(trace["returnValue"].clone())?;
-    assert_eq!(U256::from_be_slice(&output), U256::ZERO);
+    assert_eq!(output, Bytes::from(B256::ZERO));
 
     Ok(())
 }

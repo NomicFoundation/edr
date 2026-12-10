@@ -2896,13 +2896,13 @@ where
 
         self.execute_in_block_context(Some(block_spec), |blockchain, block, state| {
             let context = gas::GasCallContext {
-                blockchain,
-                cfg_env,
-                custom_precompiles: &custom_precompiles,
                 block: BlockContext {
                     header: block.block_header(),
                     scheduled_blob_params: scheduled_blob_params.as_ref(),
                 },
+                blockchain,
+                cfg_env,
+                custom_precompiles: &custom_precompiles,
                 state,
                 transaction,
             };

@@ -13,8 +13,7 @@ use crate::{error::ProviderErrorForChainSpec, observability::EvmObserverConfig, 
 
 /// Returns a copy of `header` with a base fee of zero, if it has one.
 ///
-/// This is required to mimick Geth's behaviour, as its call requests use a base
-/// fee of zero.
+/// Geth also runs calls without a gas price with a base fee of zero.
 pub(super) fn header_with_zero_base_fee(header: &BlockHeader) -> BlockHeader {
     BlockHeader {
         base_fee_per_gas: header.base_fee_per_gas.map(|_| 0),
