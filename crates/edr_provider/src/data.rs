@@ -2006,7 +2006,7 @@ where
         let scheduled_blob_params = self.scheduled_blob_params().cloned();
         self.execute_in_block_context(Some(block_spec), move |blockchain, block, state| {
             let header = header_with_zero_base_fee(block.block_header());
-            let block = BlockContext {
+            let block_context = BlockContext {
                 header: &header,
                 scheduled_blob_params: scheduled_blob_params.as_ref(),
             };
@@ -2026,7 +2026,7 @@ where
                 state.as_ref(),
                 cfg_env,
                 transaction,
-                &block,
+                &block_context,
                 &custom_precompiles,
                 observer_config,
                 DebugTraceRequest {
@@ -2896,7 +2896,7 @@ where
 
         self.execute_in_block_context(Some(block_spec), |blockchain, block, state| {
             let context = gas::GasCallContext {
-                block: BlockContext {
+                block_context: BlockContext {
                     header: block.block_header(),
                     scheduled_blob_params: scheduled_blob_params.as_ref(),
                 },

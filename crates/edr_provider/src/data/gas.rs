@@ -40,7 +40,7 @@ pub struct EstimateGasResult {
 
 /// Shared EVM execution context passed to all gas estimation functions.
 pub(super) struct GasCallContext<'a, ChainSpecT: ChainSpec + ProtocolHardforkChainSpec> {
-    pub block: BlockContext<'a, BlockHeader>,
+    pub block_context: BlockContext<'a, BlockHeader>,
     pub blockchain: &'a dyn BlockHashByNumber<Error = DynBlockchainError>,
     pub cfg_env: CfgEnv<ChainSpecT::ProtocolHardfork>,
     pub custom_precompiles: &'a HashMap<Address, PrecompileFn>,
@@ -123,7 +123,7 @@ fn run_with_gas_limit<ChainSpecT: ProviderChainSpec<SignedTransaction: Transacti
     transaction.set_gas_limit(gas_limit);
     call::run_call::<ChainSpecT, _, _>(
         context.blockchain,
-        &context.block,
+        &context.block_context,
         context.state,
         context.cfg_env.clone(),
         transaction,
@@ -280,7 +280,7 @@ fn measure_gas_with_full_limit<
         execution: execution_result,
     } = call::run_call::<ChainSpecT, _, _>(
         context.blockchain,
-        &context.block,
+        &context.block_context,
         context.state,
         context.cfg_env.clone(),
         context.transaction.clone(),

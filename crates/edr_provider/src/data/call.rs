@@ -21,11 +21,11 @@ pub(super) fn header_with_zero_base_fee(header: &BlockHeader) -> BlockHeader {
     }
 }
 
-/// Executes a transaction as a call in `block`, with a base fee of zero,
-/// observed as described by `observer_config`.
+/// Executes a transaction as a call in `block_context`, with a base fee of
+/// zero, observed as described by `observer_config`.
 pub(super) fn run_call<ChainSpecT, BlockchainT, StateT>(
     blockchain: BlockchainT,
-    block: &BlockContext<'_, BlockHeader>,
+    block_context: &BlockContext<'_, BlockHeader>,
     state: StateT,
     mut cfg_env: CfgEnv<ChainSpecT::ProtocolHardfork>,
     transaction: ChainSpecT::SignedTransaction,
@@ -37,10 +37,10 @@ where
     ChainSpecT: ProviderChainSpec,
     StateT: State<Error = StateError>,
 {
-    let header = header_with_zero_base_fee(block.header);
-    let block = BlockContext {
+    let header = header_with_zero_base_fee(block_context.header);
+    let block_context = BlockContext {
         header: &header,
-        scheduled_blob_params: block.scheduled_blob_params,
+        scheduled_blob_params: block_context.scheduled_blob_params,
     };
 
     set_guarantees(&mut cfg_env);
@@ -50,7 +50,7 @@ where
         &state,
         cfg_env,
         transaction,
-        &block,
+        &block_context,
         custom_precompiles,
         observer_config.clone(),
     )

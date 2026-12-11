@@ -33,7 +33,7 @@ pub fn debug_trace_transaction<
     mut state: Box<dyn DynState>,
     evm_config: CfgEnv<ChainSpecT::ProtocolHardfork>,
     tracing_options: GethDebugTracingOptions,
-    block: &BlockContext<'_, BlockHeader>,
+    block_context: &BlockContext<'_, BlockHeader>,
     transactions: Vec<ChainSpecT::SignedTransaction>,
     transaction_hash: &B256,
     observer_config: EvmObserverConfig,
@@ -47,7 +47,7 @@ pub fn debug_trace_transaction<
     }
 
     let block_hash = blockchain
-        .block_hash_by_number(block.header.number)
+        .block_hash_by_number(block_context.header.number)
         .map_err(DebugTraceError::Blockchain)?;
 
     for (transaction_index, transaction) in transactions.into_iter().enumerate() {
@@ -74,7 +74,7 @@ pub fn debug_trace_transaction<
                 state.as_ref(),
                 evm_config,
                 transaction,
-                block,
+                block_context,
                 &HashMap::default(),
                 observer_config,
                 debug_trace,
@@ -94,7 +94,7 @@ pub fn debug_trace_transaction<
                 state.as_ref(),
                 evm_config.clone(),
                 transaction,
-                block,
+                block_context,
                 &HashMap::default(),
             )?;
             state.commit(execution.state);
@@ -103,7 +103,7 @@ pub fn debug_trace_transaction<
 
     Err(DebugTraceError::InvalidTransactionHash {
         transaction_hash: *transaction_hash,
-        block_number: U256::from(block.header.number),
+        block_number: U256::from(block_context.header.number),
     })
 }
 

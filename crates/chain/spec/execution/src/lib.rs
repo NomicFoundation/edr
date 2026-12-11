@@ -28,7 +28,7 @@ pub trait ExecutionChainSpec: ChainSpec + ProtocolHardforkChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &BlockContext<'_, BlockHeaderT>,
+        block_context: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
     ) -> Result<
         ExecutionResultAndStateWithMetadata<Self::HaltReason>,
@@ -50,7 +50,7 @@ pub trait ExecutionChainSpec: ChainSpec + ProtocolHardforkChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &BlockContext<'_, BlockHeaderT>,
+        block_context: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
         observer_config: EvmObserverConfig,
         debug_trace: DebugTraceRequest,
@@ -70,7 +70,7 @@ pub trait ExecutionChainSpec: ChainSpec + ProtocolHardforkChainSpec {
         state: StateT,
         cfg: CfgEnv<Self::ProtocolHardfork>,
         transaction: Self::SignedTransaction,
-        block: &BlockContext<'_, BlockHeaderT>,
+        block_context: &BlockContext<'_, BlockHeaderT>,
         custom_precompiles: &HashMap<Address, PrecompileFn>,
         observer_config: EvmObserverConfig,
     ) -> Result<
