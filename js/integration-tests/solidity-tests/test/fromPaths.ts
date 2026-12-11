@@ -28,6 +28,17 @@ function runAllSolidityTestsFromPaths(
   testSuites: TestSuiteReference[],
   config?: Partial<SolidityTestRunnerConfigArgs>
 ): Promise<[SolidityTestResult, SuiteResult[]]> {
+  // `defaultConfig` decides `testSourcePaths` over the suites in the run, so
+  // map the references back to their artifact ids. A reference's source is
+  // either the solc source name or the user-facing one.
+  const testSuiteIds = testContext.testSuiteIds.filter((id) =>
+    testSuites.some(
+      ({ source, name }) =>
+        name === id.name &&
+        (source === id.source || `project/${source}` === id.source)
+    )
+  );
+
   return new Promise((resolve, reject) => {
     const resultsFromCallback: SuiteResult[] = [];
     let solidityTestResult: SolidityTestResult | undefined;
@@ -45,7 +56,7 @@ function runAllSolidityTestsFromPaths(
         [ARTIFACTS_DIR],
         testSuites,
         {
-          ...testContext.defaultConfig(),
+          ...testContext.defaultConfig(testSuiteIds),
           ...config,
         },
         (suiteResult: SuiteResult) => {
@@ -96,7 +107,7 @@ describe("runSolidityTestsFromPaths", () => {
       testContext.artifacts,
       testSuiteIds,
       testContext.tracingConfig,
-      testContext.defaultConfig()
+      testContext.defaultConfig(testSuiteIds)
     );
 
     const [, suiteResultsFromPaths] = await runAllSolidityTestsFromPaths(
