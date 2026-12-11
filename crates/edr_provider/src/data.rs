@@ -2116,7 +2116,7 @@ where
                     .as_ref()
                     .expect("we checked that there is a fork")
                     .fork_block_number,
-                last_block_number,
+                newest_block_number,
             );
             let remote_block_count = last_remote_block - oldest_block_number + 1;
 
@@ -2126,16 +2126,23 @@ where
                 .expect("we checked that there is a fork");
             let FeeHistoryResult {
                 oldest_block: _,
-                base_fee_per_gas,
+                mut base_fee_per_gas,
                 gas_used_ratio,
                 reward: remote_reward,
             } = tokio::task::block_in_place(|| {
                 self.runtime_handle.block_on(rpc_client.fee_history(
                     remote_block_count,
-                    newest_block_spec.clone(),
+                    BlockSpec::Number(last_remote_block),
                     percentiles.clone(),
                 ))
             })?;
+
+            // The remote also returns the base fee of the block after the last
+            // remote block. Drop it, as the loop below adds it and that block can be
+            // a local block.
+            base_fee_per_gas.truncate(
+                usize::try_from(remote_block_count).expect("block count is at most 1024"),
+            );
 
             result.base_fee_per_gas = base_fee_per_gas;
             result.gas_used_ratio = gas_used_ratio;
@@ -2152,7 +2159,7 @@ where
                     .as_ref()
                     .expect("we checked that there is a fork")
                     .fork_block_number,
-                last_block_number,
+                newest_block_number,
             ) + 1
         } else {
             oldest_block_number
