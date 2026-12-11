@@ -427,7 +427,7 @@ impl<
     {
         self.validate_transaction(&transaction)?;
 
-        let block = BlockContext {
+        let block_context = BlockContext {
             header: &self.header,
             scheduled_blob_params: self.block_config.scheduled_blob_params.as_ref(),
         };
@@ -450,7 +450,7 @@ impl<
                 self.state.as_ref(),
                 self.cfg.clone(),
                 transaction.clone(),
-                &block,
+                &block_context,
                 self.custom_precompiles,
                 observer_config.clone(),
             )?;
@@ -462,7 +462,7 @@ impl<
                 &self.state,
                 self.cfg.clone(),
                 transaction.clone(),
-                &block,
+                &block_context,
                 self.custom_precompiles,
             )?;
 
