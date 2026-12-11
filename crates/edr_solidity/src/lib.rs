@@ -13,6 +13,7 @@ pub mod exit_code;
 pub mod library_utils;
 pub mod linker;
 pub mod nested_trace;
+pub mod project;
 pub mod proxy_detection;
 pub mod recorded_trace_arena;
 pub mod solidity_stack_trace;
