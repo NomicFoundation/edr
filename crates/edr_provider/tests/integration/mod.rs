@@ -1,4 +1,5 @@
 mod block_timestamp_in_logs;
+mod call_base_fee;
 mod call_traces;
 mod calldata_floor;
 mod coverage;

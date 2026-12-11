@@ -1,5 +1,6 @@
 use edr_chain_l1::rpc::{call::L1CallRequest, TransactionRequest};
-use edr_chain_spec::{EvmSpecId, ExecutableTransaction, Transaction};
+use edr_chain_spec::{EvmSpecId, ExecutableTransaction};
+use edr_chain_spec_evm::Transaction;
 use edr_eth::{Blob, BlockSpec, BlockTag, PreEip1898BlockSpec};
 use edr_primitives::{eip3860, eip7954, Address, Bytes, B256};
 use edr_protocol::transaction::validate_intrinsic_gas;

@@ -6,25 +6,22 @@ use edr_block_api::Block;
 use edr_block_builder_api::{
     BlockBuilder, BlockBuilderCreationError, BlockFinalizeError, BlockInputs,
     BlockTransactionError, BlockTransactionErrorForChainSpec, Blockchain, BuiltBlockAndState,
-    BuiltBlockAndStateWithMetadata, Cfg as _, CfgEnv, DatabaseComponents, ExecutionResult,
-    PrecompileFn, WrapDatabaseRef,
+    BuiltBlockAndStateWithMetadata, Cfg as _, CfgEnv, ExecutionResult, PrecompileFn,
 };
-use edr_block_header::{
-    BlobGas, BlockConfig, HeaderAndEvmSpec, HeaderOverrides, PartialHeader, Withdrawal,
-};
+use edr_block_header::{BlobGas, BlockConfig, HeaderOverrides, PartialHeader, Withdrawal};
 use edr_block_local::EthLocalBlock;
 use edr_chain_spec::{
-    BlockEnvChainSpec, BlockEnvConstructor as _, ChainSpec, EvmSpecId, ExecutableTransaction,
-    ProtocolHardforkChainSpec, TransactionValidation,
+    BlockContext, ChainSpec, EvmSpecId, ExecutableTransaction, ProtocolHardforkChainSpec,
+    TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
     config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
-    ExecutionResultAndState, TransactionError,
+    ExecutionResultAndState, HeaderAndEvmSpec, TransactionError,
 };
-use edr_chain_spec_observable::ObservableChainSpec;
+use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_receipt::ReceiptConstructor;
-use edr_evm::dry_run;
+use edr_database_components::{DatabaseComponents, WrapDatabaseRef};
 use edr_observability::{EvmObservedData, EvmObserverConfig, ObservedExecution};
 use edr_precompile::OverriddenPrecompileProvider;
 use edr_primitives::{
@@ -426,15 +423,14 @@ impl<
         >,
     >
     where
-        ChainSpecT: ObservableChainSpec,
+        ChainSpecT: ExecutionChainSpec,
     {
         self.validate_transaction(&transaction)?;
 
-        let block_env = ChainSpecT::BlockEnv::new_block_env(
-            &self.header,
-            self.cfg.spec.clone(),
-            self.block_config.scheduled_blob_params.as_ref(),
-        );
+        let block = BlockContext {
+            header: &self.header,
+            scheduled_blob_params: self.block_config.scheduled_blob_params.as_ref(),
+        };
 
         let receipt_builder =
             ExecutionReceiptBuilderT::new_receipt_builder(&self.state, &transaction).map_err(
@@ -454,19 +450,19 @@ impl<
                 self.state.as_ref(),
                 self.cfg.clone(),
                 transaction.clone(),
-                block_env,
+                &block,
                 self.custom_precompiles,
                 observer_config.clone(),
             )?;
 
             (execution, Some(observed))
         } else {
-            let execution = dry_run::<ChainSpecT, _, _, _>(
+            let execution = ChainSpecT::dry_run(
                 self.blockchain,
                 &self.state,
                 self.cfg.clone(),
                 transaction.clone(),
-                block_env,
+                &block,
                 self.custom_precompiles,
             )?;
 
@@ -779,8 +775,7 @@ impl<
         // The reward is L1-specific, so this builder is pinned to L1's hardfork
         // type. `GenericChainSpec` shares it, as it reuses `L1Hardfork`.
         ChainSpecT: BlockChainSpec<ProtocolHardfork = Hardfork>
-            + BlockEnvChainSpec
-            + ObservableChainSpec
+            + ExecutionChainSpec
             + EvmChainSpec<
                 Context: Default,
                 SignedTransaction: Clone + ExecutableTransaction + alloy_rlp::Encodable,

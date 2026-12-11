@@ -5,12 +5,11 @@ use std::fmt::Debug;
 use edr_block_header::{BlockConfig, BlockHeader, HeaderOverrides, PartialHeader, Withdrawal};
 pub use edr_blockchain_api::Blockchain;
 use edr_chain_spec::{
-    BlockEnvChainSpec, ChainSpec, EvmSpecId, HaltReasonTrait, ProtocolHardforkChainSpec,
-    TransactionValidation,
+    ChainSpec, EvmSpecId, HaltReasonTrait, ProtocolHardforkChainSpec, TransactionValidation,
 };
 use edr_chain_spec_evm::{config::EvmConfig, EvmChainSpec};
 pub use edr_chain_spec_evm::{result::ExecutionResult, Cfg, CfgEnv, TransactionError};
-pub use edr_database_components::{DatabaseComponentError, DatabaseComponents, WrapDatabaseRef};
+pub use edr_database_components::DatabaseComponentError;
 use edr_observability::{
     EvmObservedData, EvmObserverCollectionError, EvmObserverConfig, ObservedExecutionError,
 };
@@ -151,9 +150,7 @@ pub trait BlockBuilder<
     // ```
     // BlockBuilder::<'_, MyChainSpec, _, _>
     // ```
-    ChainSpecT: ?Sized
-        + BlockEnvChainSpec
-        + EvmChainSpec,
+    ChainSpecT: ?Sized + EvmChainSpec,
     BlockReceiptT,
     BlockT: ?Sized,
 >: Sized

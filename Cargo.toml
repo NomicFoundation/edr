@@ -17,7 +17,7 @@ members = [
     "crates/chain/config",
     "crates/chain/spec/block",
     "crates/chain/spec/evm",
-    "crates/chain/spec/observable",
+    "crates/chain/spec/execution",
     "crates/chain/spec/provider",
     "crates/chain/spec/receipt",
     "crates/chain/spec/rpc",
@@ -159,7 +159,7 @@ edr_chain_l1 = { path = "crates/edr_chain_l1" }
 edr_chain_spec = { path = "crates/edr_chain_spec" }
 edr_chain_spec_block = { path = "crates/chain/spec/block" }
 edr_chain_spec_evm = { path = "crates/chain/spec/evm" }
-edr_chain_spec_observable = { path = "crates/chain/spec/observable" }
+edr_chain_spec_execution = { path = "crates/chain/spec/execution" }
 edr_chain_spec_provider = { path = "crates/chain/spec/provider" }
 edr_chain_spec_receipt = { path = "crates/chain/spec/receipt" }
 edr_chain_spec_rpc = { path = "crates/chain/spec/rpc" }
