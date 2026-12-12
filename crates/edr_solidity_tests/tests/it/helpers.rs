@@ -599,9 +599,8 @@ impl<
         // onto the root yields the absolute path. Production callers provide
         // these paths explicitly instead. Imports to e.g. forge-std have no
         // import mapping and simply stay unresolved, which still recovers the
-        // root file's functions. Every testdata source is listed here; a run
-        // whose filter selects a pre-0.8 one needs
-        // `config_without_source_collection` instead.
+        // root file's functions. Every testdata source is listed here. A
+        // pre-0.8 one is skipped with a deprecation warning rather than parsed.
         let test_source_paths: TestSourcePaths = test_contracts
             .keys()
             .map(|id| (id.source.clone(), root.join(&id.source)))
@@ -641,11 +640,8 @@ impl<
     /// Builds a [`SolidityTestRunnerConfig`] with source collection disabled.
     ///
     /// An empty `test_source_paths` reads and parses nothing, so no inline
-    /// configuration and no EIP-712 types are collected. That is how a run
-    /// whose filter selects a source predating solc 0.8 keeps working:
-    /// collection needs a grammar Slang ships, and a non-empty map must name
-    /// every selected suite, so such a run is rejected unless collection is
-    /// off entirely.
+    /// configuration and no EIP-712 types are collected, and a suite whose
+    /// source predates solc 0.8 is not warned about.
     pub fn config_without_source_collection(&self) -> SolidityTestRunnerConfig<HardforkT> {
         let mut config = self.config_with_mock_rpc();
         config.test_source_paths = TestSourcePaths::default();
