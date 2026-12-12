@@ -23,10 +23,10 @@ importers:
         version: 22.20.7
       prettier:
         specifier: ^3.2.5
-        version: 3.10.1
+        version: 3.10.2
       syncpack:
         specifier: ^15.0.0
-        version: 15.3.5
+        version: 15.4.0
       typescript:
         specifier: ~5.8.2
         version: 5.8.3
@@ -83,7 +83,7 @@ importers:
         version: 10.5.0(eslint@8.57.1(supports-color@8.1.1))
       eslint-plugin-prettier:
         specifier: 5.5.7
-        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.1)
+        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.2)
       ethers:
         specifier: ^6.1.0
         version: 6.17.0
@@ -95,7 +95,7 @@ importers:
         version: 11.8.0
       prettier:
         specifier: ^3.2.5
-        version: 3.10.1
+        version: 3.10.2
       ts-node:
         specifier: ^10.8.0
         version: 10.9.2(@types/node@22.20.7)(typescript@5.8.3)
@@ -203,7 +203,7 @@ importers:
         version: 10.5.0(eslint@8.57.1(supports-color@8.1.1))
       eslint-plugin-prettier:
         specifier: 5.5.7
-        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.1)
+        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.2)
       ethereumjs-abi:
         specifier: ^0.6.8
         version: 0.6.8
@@ -221,7 +221,7 @@ importers:
         version: 11.8.0
       prettier:
         specifier: ^3.2.5
-        version: 3.10.1
+        version: 3.10.2
       rimraf:
         specifier: ^3.0.2
         version: 3.0.2
@@ -291,7 +291,7 @@ importers:
         version: 2.32.0(@typescript-eslint/parser@8.74.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.8.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-prettier:
         specifier: 5.5.7
-        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.1)
+        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.2)
       hardhat:
         specifier: 3.18.0
         version: 3.18.0(patch_hash=a06714727fa15e18d65840ee713f8400cd01daa9e4837354fe7ad532bdda2b68)
@@ -303,7 +303,7 @@ importers:
         version: 4.18.1
       prettier:
         specifier: ^3.2.5
-        version: 3.10.1
+        version: 3.10.2
       simple-git:
         specifier: ^3.25.0
         version: 3.36.0(supports-color@8.1.1)
@@ -360,7 +360,7 @@ importers:
         version: 10.5.0(eslint@8.57.1(supports-color@8.1.1))
       eslint-plugin-prettier:
         specifier: 5.5.7
-        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.1)
+        version: 5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.2)
       fs-extra:
         specifier: ^7.0.1
         version: 7.0.1
@@ -369,7 +369,7 @@ importers:
         version: 3.18.0(patch_hash=a06714727fa15e18d65840ee713f8400cd01daa9e4837354fe7ad532bdda2b68)
       prettier:
         specifier: ^3.2.5
-        version: 3.10.1
+        version: 3.10.2
       semver:
         specifier: ^6.3.0
         version: 6.3.1
@@ -399,7 +399,7 @@ importers:
         version: 3.18.0(patch_hash=a06714727fa15e18d65840ee713f8400cd01daa9e4837354fe7ad532bdda2b68)
       prettier:
         specifier: ^3.2.5
-        version: 3.10.1
+        version: 3.10.2
       tsx:
         specifier: ^4.19.3
         version: 4.22.4
@@ -3191,8 +3191,8 @@ packages:
     resolution: {integrity: sha512-SxToR7P8Y2lWmv/kTzVLC1t/GDI2WGjMwNhLLE9qtH8Q13C+aEmuRlzDst4Up4s0Wc8sF2M+J57iB3cMLqftfg==}
     engines: {node: '>=6.0.0'}
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -3495,48 +3495,48 @@ packages:
     resolution: {integrity: sha512-U+/AXT6LWsxnj2vz9HeUuPWBNgdWxjyIEjEPdbJARC9txmgPzo2VEdqnFo4hHaNyMPtycyVJrSaQYeQv/PoyyA==}
     engines: {node: ^14.18.0 || >=16.0.0}
 
-  syncpack-darwin-arm64@15.3.5:
-    resolution: {integrity: sha512-DPF1covP/GBQqbTTCp9j6dfSlFAY7jeMkKY7OcAmPZpV4jVZ3Xw8RQ8NvXwcpTvps1knhjhHJSVz6kJ0UTZxfA==}
+  syncpack-darwin-arm64@15.4.0:
+    resolution: {integrity: sha512-44uMEaTDVF9VEzaKRUfg1XAbjqdJu75t6HuEQSCAbQOMhKTOt1RAL7ivFZriRtE0sVWhI8V2i9U/+WOMj3uv1A==}
     cpu: [arm64]
     os: [darwin]
 
-  syncpack-darwin-x64@15.3.5:
-    resolution: {integrity: sha512-E+maPN0f/LY53TYiWqHhc+66Ak2nI8o2+sl/GhgAZ/s2twnbnXWWt7Jl8jcRgEdtaES5YNmiYbQxDKGCXelaUg==}
+  syncpack-darwin-x64@15.4.0:
+    resolution: {integrity: sha512-XAZHbKWEZEJMwD/UEeN9+TOOz/79Ctwp2mZ277a2ZhZazPj18zHrPttMEFLexBx4g9IKvmbHogZ3YAAEFCYzzQ==}
     cpu: [x64]
     os: [darwin]
 
-  syncpack-linux-arm64-musl@15.3.5:
-    resolution: {integrity: sha512-9pWxQHM3+Ox1WK8qOvMIh8BQvUtBporblYVKYYCLtupPRixC8f6qWz/ik2knFxbEhy+pzOzQ6FSv2zRBOcQN1Q==}
+  syncpack-linux-arm64-musl@15.4.0:
+    resolution: {integrity: sha512-vvCMxXp8nDdjQgeH1amQ9PgR4Hr6AiOnIPdcbVPiKqJcdlqHNJBBYow0LTO4jKFoCIQivPgICWvKzK+QBT/Bcw==}
     cpu: [arm64]
     os: [linux]
 
-  syncpack-linux-arm64@15.3.5:
-    resolution: {integrity: sha512-gYvZDWqf+2vecoHsRjMeXnkb7NAHN73Hboe4tGeFZ/5TZYjuF8Y9bnJN9/kGMhESjIsd9hk9YvvujpJqxAKmjw==}
+  syncpack-linux-arm64@15.4.0:
+    resolution: {integrity: sha512-Trb1PhdlRWQgiQ0WBzh470u51eM0Ru4K5dwtd3GQmuZmSFrKkoaVhBuN+MVn98Wml8hUWdafkraoaRJBB1pTlA==}
     cpu: [arm64]
     os: [linux]
 
-  syncpack-linux-x64-musl@15.3.5:
-    resolution: {integrity: sha512-UoBluRFF+NJBoL2v4ZmYE+OtWqZ3OpQcxe7UcKW7ay6ukivKffl3vlxrsbZ7Je9OOf2fGzwlRw7C+YQh3DeYjQ==}
+  syncpack-linux-x64-musl@15.4.0:
+    resolution: {integrity: sha512-a7GT7af4E1RYsqhrHx1q+9rwfCZSzgadICfXIeShnCZnzx31ONKrkTWd0l5FGxmV8jZuBAjbPcKhm7oh6N03jw==}
     cpu: [x64]
     os: [linux]
 
-  syncpack-linux-x64@15.3.5:
-    resolution: {integrity: sha512-Jp4kvrC4s6Ed1pWcl88ao4EWOHHjfeBXdzIwUwt0r46Nfc+tm5E9AoQSoMQU4AmupfxqzBhOr9LFMIOdnOyhBA==}
+  syncpack-linux-x64@15.4.0:
+    resolution: {integrity: sha512-fNeGE5CEhEB3vW5JxjyEPH/t+7yfUWpplDXd3XSq1jGBqBw0VuScMtlCulBZ+Yj+3JtXn9vvMKbHOKo2S88l8A==}
     cpu: [x64]
     os: [linux]
 
-  syncpack-windows-arm64@15.3.5:
-    resolution: {integrity: sha512-DlKhisbvCIqF5SU9BHYN6t0/d9HJD1FxlETN5q0xwuiwofW5OEISQUcnIPTvjQZ5GIw9zLPDIVDKr4ayAKrz9A==}
+  syncpack-windows-arm64@15.4.0:
+    resolution: {integrity: sha512-arUdxZegEr1x2IPuNEHuikXSzpQen4wmqKovNHADhvykKYn5exvRiW83KATtq5zPrc/vjmTps+uiNBHHnWO2MA==}
     cpu: [arm64]
     os: [win32]
 
-  syncpack-windows-x64@15.3.5:
-    resolution: {integrity: sha512-QZwLi25Gw43a3Lr1Vz2cw668m5FJ6ypF0wls8eVLTO5enpe+FLu/u58TsPLl3PLyCD1agTFez3u+ivsY26FFlQ==}
+  syncpack-windows-x64@15.4.0:
+    resolution: {integrity: sha512-Svud7FQzy+3dm9Q/pGaioNZIqgFbpwLSbEvknRd9MNEM8UvImVhuhE7JbzcZfEf/J+I7y4RBJhR0UlG3em7OZQ==}
     cpu: [x64]
     os: [win32]
 
-  syncpack@15.3.5:
-    resolution: {integrity: sha512-QddHSxdzsryXGn+gy6uDatqlt7T0Hf+tvEayPFfj4bjm/LDt/r0vLibZYD5ooAGOaBMz1KvqwUmBVqqXdxwIFQ==}
+  syncpack@15.4.0:
+    resolution: {integrity: sha512-mEQMA4zyLe0Lkc/SgYx1XhtEaNt5Oi0ywGJZ9/5j4aGNJn7jlQWmMGhMEtpGNLezHaT5Rgz8UnYNit8G7NkXzw==}
     engines: {node: '>=14.17.0'}
     hasBin: true
 
@@ -5873,10 +5873,10 @@ snapshots:
       globals: 13.24.0
       rambda: 7.5.0
 
-  eslint-plugin-prettier@5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.1):
+  eslint-plugin-prettier@5.5.7(eslint-config-prettier@9.1.2(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       eslint: 8.57.1(supports-color@8.1.1)
-      prettier: 3.10.1
+      prettier: 3.10.2
       prettier-linter-helpers: 1.0.1
       synckit: 0.12.3
     optionalDependencies:
@@ -6883,7 +6883,7 @@ snapshots:
     dependencies:
       fast-diff: 1.3.0
 
-  prettier@3.10.1: {}
+  prettier@3.10.2: {}
 
   process-nextick-args@2.0.1: {}
 
@@ -7235,40 +7235,40 @@ snapshots:
       '@dual-bundle/import-meta-resolve': 4.2.1
       '@pkgr/core': 0.3.6
 
-  syncpack-darwin-arm64@15.3.5:
+  syncpack-darwin-arm64@15.4.0:
     optional: true
 
-  syncpack-darwin-x64@15.3.5:
+  syncpack-darwin-x64@15.4.0:
     optional: true
 
-  syncpack-linux-arm64-musl@15.3.5:
+  syncpack-linux-arm64-musl@15.4.0:
     optional: true
 
-  syncpack-linux-arm64@15.3.5:
+  syncpack-linux-arm64@15.4.0:
     optional: true
 
-  syncpack-linux-x64-musl@15.3.5:
+  syncpack-linux-x64-musl@15.4.0:
     optional: true
 
-  syncpack-linux-x64@15.3.5:
+  syncpack-linux-x64@15.4.0:
     optional: true
 
-  syncpack-windows-arm64@15.3.5:
+  syncpack-windows-arm64@15.4.0:
     optional: true
 
-  syncpack-windows-x64@15.3.5:
+  syncpack-windows-x64@15.4.0:
     optional: true
 
-  syncpack@15.3.5:
+  syncpack@15.4.0:
     optionalDependencies:
-      syncpack-darwin-arm64: 15.3.5
-      syncpack-darwin-x64: 15.3.5
-      syncpack-linux-arm64: 15.3.5
-      syncpack-linux-arm64-musl: 15.3.5
-      syncpack-linux-x64: 15.3.5
-      syncpack-linux-x64-musl: 15.3.5
-      syncpack-windows-arm64: 15.3.5
-      syncpack-windows-x64: 15.3.5
+      syncpack-darwin-arm64: 15.4.0
+      syncpack-darwin-x64: 15.4.0
+      syncpack-linux-arm64: 15.4.0
+      syncpack-linux-arm64-musl: 15.4.0
+      syncpack-linux-x64: 15.4.0
+      syncpack-linux-x64-musl: 15.4.0
+      syncpack-windows-arm64: 15.4.0
+      syncpack-windows-x64: 15.4.0
 
   text-table@0.2.0: {}
 
