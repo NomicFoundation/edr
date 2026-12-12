@@ -21,7 +21,7 @@ use edr_decoder_revert::RevertDecoder;
 use edr_solidity::{config::IncludeTraces, contract_decoder::SyncNestedTraceDecoder};
 use edr_solidity_collector_eip712::collector::Eip712TypeCollection;
 use edr_solidity_parser_slang::{
-    compilation::language_version_for_solc, exclusions::SourceExclusions,
+    compilation::language_version_for_solc, exclusions::SourceExclusions, LanguageVersion,
 };
 use eyre::Result;
 use foundry_cheatcodes::TestFunctionIdentifier;
@@ -384,9 +384,20 @@ impl<
                 let source = collected_sources.as_ref().map_or_else(
                     SuiteSourceData::default,
                     |collected_sources| {
-                        let collections = collected_sources
-                            .get(&artifact_id.source)
-                            .expect("every selected source was collected or reported");
+                        let Some(collections) = collected_sources.get(&artifact_id.source) else {
+                            // A source compiled at both a pre-0.8 and a 0.8
+                            // version is parsed with the newer grammar, so
+                            // only a wholly pre-0.8 one goes uncollected.
+                            // `language_version_for_solc` is `None` only
+                            // below 0.8.0, so the source's newest version
+                            // lacking a grammar means this artifact's does too.
+                            assert!(
+                                language_version_for_solc(&artifact_id.version).is_none(),
+                                "every selected source was collected or reported"
+                            );
+
+                            return SuiteSourceData::unparsable_source(&artifact_id.version);
+                        };
 
                         SuiteSourceData::new(collections, &artifact_id, &contract.abi)
                     },
@@ -786,9 +797,9 @@ fn matches_contract(id: &ArtifactId, filter: &dyn TestFilter) -> bool {
 /// entirely (for callers using neither inline configuration nor the EIP-712
 /// cheatcodes, and for those whose sources predate the oldest grammar Slang
 /// ships). A *non-empty* map must name the source of every selected test
-/// contract, with no exceptions: one without an entry, or one whose solc
-/// version has no grammar, is reported as a problem rather than silently going
-/// uncollected.
+/// contract whose solc version has a grammar, with no exceptions. One without
+/// an entry is reported as a problem rather than silently going uncollected,
+/// and one whose solc version has no grammar is skipped.
 fn test_source_roots<'a>(
     test_source_paths: &TestSourcePaths,
     test_contracts: impl IntoIterator<Item = &'a ArtifactId>,
@@ -830,10 +841,13 @@ fn test_source_roots<'a>(
                 );
                 continue;
             }
+            // Keep this skip until the deprecation period ends. Reverting
+            // it reinstates `TestSourceCollectError::UnsupportedSolcVersion`,
+            // which rejects the whole run. A skipped source is never opened,
+            // so it needs no entry in the map either, which is why this arm
+            // precedes `(None, _)`.
+            (_, None) => continue,
             (None, _) => TestSourceCollectError::SourcePathNotProvided,
-            (Some(_), None) => TestSourceCollectError::UnsupportedSolcVersion {
-                version: version.clone(),
-            },
         };
 
         errors.push(TestSourceErrorItem {
@@ -862,11 +876,31 @@ struct SuiteSourceData {
     /// The EIP-712 struct definitions reachable from the suite's source.
     /// Shared, not copied: every suite in a source serves the same types.
     /// `None` when the suite's source was not collected, because
-    /// `test_source_paths` is empty and collection is disabled.
+    /// `test_source_paths` is empty and collection is disabled, or because
+    /// the source's solc version has no grammar.
     eip712_types: Option<Arc<Eip712TypeCollection>>,
 }
 
 impl SuiteSourceData {
+    /// Builds the data of a suite whose source was not parsed, because the
+    /// solc version it was compiled with predates the oldest grammar Slang
+    /// ships. The suite runs without inline configuration and without EIP-712
+    /// types, carrying a deprecation warning on its result.
+    fn unparsable_source(version: &Version) -> Self {
+        let oldest = Version::from(LanguageVersion::EARLIEST);
+
+        Self {
+            warnings: vec![format!(
+                "This suite's source was compiled with solc {version}, which predates {oldest}, \
+                 so it was not parsed. Inline test configuration and EIP-712 type names are \
+                 unavailable for this suite. Running such a suite with test source collection \
+                 enabled is deprecated and will be rejected in a future release. Compile it with \
+                 solc {oldest} or newer."
+            )],
+            ..Self::default()
+        }
+    }
+
     /// Builds a suite's data by resolving its source's parsed inline
     /// configuration against the contract's ABI and attaching the source's
     /// EIP-712 types.
@@ -957,8 +991,6 @@ impl SuiteSourceData {
 
 #[cfg(test)]
 mod tests {
-    use edr_solidity_parser_slang::LanguageVersion;
-
     use super::*;
 
     /// [`test_source_roots`] of a non-empty map, which enables collection.
@@ -1031,35 +1063,58 @@ mod tests {
         ));
     }
 
-    /// Collection requires solc 0.8, and a listed source is never exempt. One
-    /// compiled with an older version is reported alongside every other
-    /// problem rather than silently going uncollected.
-    #[test]
-    fn pre_0_8_source_is_a_problem() {
+    /// Locates a 0.8 source and a pre-0.8 one against `paths`, asserting
+    /// that only the 0.8 source becomes a root and nothing is a problem.
+    fn assert_pre_0_8_source_is_skipped(paths: &TestSourcePaths) {
         let contracts = test_contracts(&[
             ("test/A.t.sol", Version::new(0, 8, 24)),
             ("test/Legacy.t.sol", Version::new(0, 6, 12)),
         ]);
-        let paths = source_paths(&[
-            ("test/A.t.sol", "/project/test/A.t.sol"),
-            ("test/Legacy.t.sol", "/project/test/Legacy.t.sol"),
-        ]);
 
-        let (roots, errors) = enabled_test_source_roots(&paths, contracts.keys());
+        let (roots, errors) = enabled_test_source_roots(paths, contracts.keys());
 
         assert_eq!(only_root(&roots).source, PathBuf::from("test/A.t.sol"));
-        assert_eq!(errors.len(), 1);
-        assert_eq!(errors[0].source_name, PathBuf::from("test/Legacy.t.sol"));
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    /// Collection requires solc 0.8. A source compiled with an older version
+    /// gets no root and no problem, so the rest of the run collects as usual.
+    #[test]
+    fn pre_0_8_source_is_skipped() {
+        assert_pre_0_8_source_is_skipped(&source_paths(&[
+            ("test/A.t.sol", "/project/test/A.t.sol"),
+            ("test/Legacy.t.sol", "/project/test/Legacy.t.sol"),
+        ]));
+    }
+
+    /// A skipped source is never opened, so the map naming every other
+    /// selected source is complete without it.
+    #[test]
+    fn pre_0_8_source_needs_no_path() {
+        assert_pre_0_8_source_is_skipped(&source_paths(&[(
+            "test/A.t.sol",
+            "/project/test/A.t.sol",
+        )]));
+    }
+
+    /// The warning a skipped suite carries names the version that was too old
+    /// and the oldest one Slang parses.
+    #[test]
+    fn unparsable_source_warns_with_both_versions() {
+        let version = Version::new(0, 5, 17);
+
+        let source = SuiteSourceData::unparsable_source(&version);
+
+        assert_eq!(source.warnings.len(), 1, "{:?}", source.warnings);
+        let warning = &source.warnings[0];
+        assert!(warning.contains(&version.to_string()), "{warning}");
         assert!(
-            matches!(
-                &errors[0].problem,
-                TestSourceProblem::Source(TestSourceCollectError::UnsupportedSolcVersion {
-                    version
-                }) if *version == Version::new(0, 6, 12)
-            ),
-            "{:?}",
-            errors[0].problem
+            warning.contains(&Version::from(LanguageVersion::EARLIEST).to_string()),
+            "{warning}"
         );
+        assert!(source.eip712_types.is_none());
+        assert!(source.test_function_overrides.is_empty());
+        assert!(source.allow_internal_expect_revert.is_empty());
     }
 
     /// An empty map disables collection, so a pre-0.8 source is not a

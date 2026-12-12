@@ -57,8 +57,8 @@ contract BadInlineConfig {
 ///
 /// It must be one Slang parses, because collection uses the grammar of the
 /// version its artifact was compiled with. Standing in for e.g. the 0.5.17
-/// `FuzzPreBytecodeHash.t.sol` would report an unsupported-version problem
-/// instead of the one under test.
+/// `FuzzPreBytecodeHash.t.sol` would skip the source instead of provoking the
+/// problem under test.
 const STAND_IN_SOURCE: &str = "default/fuzz/Fuzz.t.sol";
 
 /// The runner's fuzz runs with no inline configuration applied. The
@@ -96,7 +96,7 @@ fn stand_in_filter() -> SolidityTestFilter {
 }
 
 /// The solc source name of the test source compiled with a version that
-/// predates the oldest Solidity grammar, used to provoke that problem.
+/// predates the oldest Solidity grammar, used to provoke a skipped source.
 const PRE_0_8_SOURCE: &str = "default/fuzz/FuzzPreBytecodeHash.t.sol";
 
 /// The sole test contract [`PRE_0_8_SOURCE`] declares.
@@ -468,29 +468,67 @@ async fn collection_disabled_ignores_inline_config() {
 }
 
 /// Collection requires solc 0.8 or newer, so a run that selects a pre-0.8
-/// source and provides a source-path map is rejected, naming the version.
+/// source and provides a source-path map skips that source. The suite runs,
+/// and its result carries a warning naming the version.
 #[tokio::test(flavor = "multi_thread")]
-async fn pre_0_8_source_aborts_whole_run() {
-    let errors =
-        expect_inline_config_errors(TEST_DATA_DEFAULT.config_with_mock_rpc(), pre_0_8_filter())
-            .await;
+async fn pre_0_8_source_is_skipped_with_a_warning() {
+    let runner = TEST_DATA_DEFAULT
+        .runner_with_config(TEST_DATA_DEFAULT.config_with_mock_rpc())
+        .await;
+    let results = runner
+        .test_collect(pre_0_8_filter())
+        .await
+        .expect("a pre-0.8 source is skipped rather than rejected")
+        .suite_results;
 
-    let items = errors.items();
-    assert_eq!(items.len(), 1, "{items:#?}");
+    let suite = results
+        .get(&format!("{PRE_0_8_SOURCE}:{PRE_0_8_CONTRACT}"))
+        .expect("the suite runs");
     assert!(
-        items[0].source_name.ends_with(PRE_0_8_SOURCE),
-        "{:#?}",
-        items[0].source_name
+        !suite.test_results.is_empty(),
+        "the suite's tests should have executed"
     );
+    assert_eq!(suite.warnings.len(), 1, "{:#?}", suite.warnings);
     assert!(
-        matches!(
-            &items[0].problem,
-            TestSourceProblem::Source(TestSourceCollectError::UnsupportedSolcVersion {
-                version
-            }) if *version == semver::Version::new(0, 5, 17)
-        ),
-        "{:#?}",
-        items[0].problem
+        suite.warnings[0].contains("0.5.17"),
+        "{}",
+        suite.warnings[0]
+    );
+}
+
+/// Skipping a source costs only its own suites their collection. A 0.8 suite
+/// in the same run still gets its inline configuration and no warning.
+#[tokio::test(flavor = "multi_thread")]
+async fn pre_0_8_source_does_not_affect_a_parsable_suite() {
+    let filter = SolidityTestFilter::new(
+        ".*",
+        ".*",
+        &format!(".*({PRE_0_8_SOURCE}|inline/ContractLevelConfig.t.sol)"),
+    );
+    let config = TEST_DATA_DEFAULT.config_with_mock_rpc();
+    let runner = TEST_DATA_DEFAULT.runner_with_fuzz_persistence(config).await;
+    let results = runner
+        .test_collect(filter)
+        .await
+        .expect("a pre-0.8 source is skipped rather than rejected")
+        .suite_results;
+
+    let skipped = results
+        .get(&format!("{PRE_0_8_SOURCE}:{PRE_0_8_CONTRACT}"))
+        .expect("the skipped suite runs");
+    assert_eq!(skipped.warnings.len(), 1, "{:#?}", skipped.warnings);
+
+    let parsable = results
+        .get("default/inline/ContractLevelConfig.t.sol:ContractLevelConfigTest")
+        .expect("the parsable suite runs");
+    assert!(parsable.warnings.is_empty(), "{:#?}", parsable.warnings);
+    // The contract-level `fuzz.runs = 15` only applies when the source was
+    // parsed.
+    let result = &parsable.test_results["testFuzz_ContractLevelRuns(uint256)"];
+    assert!(
+        matches!(result.kind, TestKind::Fuzz { runs: 15, .. }),
+        "{:?}",
+        result.kind
     );
 }
 

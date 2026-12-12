@@ -450,16 +450,23 @@ describe("Solidity Tests", () => {
     assert.equal(errors[0].problem.kind, "TestSourceParseErrors");
   });
 
-  it("rejects when a test source predates the oldest Solidity grammar", async function () {
+  // A solc version older than the oldest grammar Slang ships.
+  const PRE_0_8_VERSION = "0.7.6";
+
+  it("runs the suite with a warning when its source predates the oldest Solidity grammar", async function () {
     const artifact = loadContract(
       "./data/artifacts/default/Eip712UnknownTest.json"
     );
-    // Collection requires solc 0.8, but the artifact's own version is
-    // irrelevant to this run, which never executes a test.
-    artifact.id = { ...artifact.id, solcVersion: "0.7.6" };
+    // Collection requires solc 0.8, so the suite runs without the EIP-712
+    // types its test resolves a name against.
+    artifact.id = { ...artifact.id, solcVersion: PRE_0_8_VERSION };
 
-    const errors = await expectSourceErrors(
-      runAllSolidityTests(context, L1_CHAIN_TYPE, [artifact], [artifact.id], {
+    const [, results] = await runAllSolidityTests(
+      context,
+      L1_CHAIN_TYPE,
+      [artifact],
+      [artifact.id],
+      {
         disableTransactionGasCap: true,
         projectRoot: __dirname,
         hardfork: l1HardforkToString(l1HardforkLatest()),
@@ -469,19 +476,19 @@ describe("Solidity Tests", () => {
             "data/contracts/Eip712UnknownTest.t.sol"
           ),
         },
-      })
+      }
     );
 
-    assert.equal(errors.length, 1);
-    assert.equal(
-      errors[0].sourceName,
-      "data/contracts/Eip712UnknownTest.t.sol"
+    assert.equal(results.length, 1);
+    const suite = results[0];
+    assert.equal(suite.warnings.length, 1);
+    assert.include(suite.warnings[0], PRE_0_8_VERSION);
+    assert.equal(suite.testResults.length, 1);
+    assert.equal(suite.testResults[0].status, "Failure");
+    assert.include(
+      suite.testResults[0].reason,
+      "no Solidity source was collected for this test suite"
     );
-    const { problem } = errors[0];
-    assert.equal(problem.kind, "TestSourceUnsupportedSolcVersion");
-    if (problem.kind === "TestSourceUnsupportedSolcVersion") {
-      assert.equal(problem.version, "0.7.6");
-    }
   });
 
   it("filters tests according to pattern", async function () {
