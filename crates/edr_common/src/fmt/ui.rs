@@ -337,8 +337,7 @@ type                 {}
 value                {}
 yParity              {}",
                 self.access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.chain_id().pretty(),
                 self.gas_limit().pretty(),
@@ -370,8 +369,7 @@ type                 {}
 value                {}
 yParity              {}",
                 self.access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.chain_id().pretty(),
                 self.gas_limit().pretty(),
@@ -406,8 +404,7 @@ type                 {}
 value                {}
 yParity              {}",
                 self.access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.blob_versioned_hashes().unwrap_or(&[]).pretty(),
                 self.chain_id().pretty(),
@@ -443,13 +440,11 @@ type                 {}
 value                {}
 yParity              {}",
                 self.access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.authorization_list()
                     .as_ref()
-                    .map(|l| serde_json::to_string(&l).unwrap())
-                    .unwrap_or_default(),
+                    .map_or_default(|l| serde_json::to_string(&l).unwrap()),
                 self.chain_id().pretty(),
                 self.gas_limit().pretty(),
                 self.tx_hash().pretty(),
@@ -483,16 +478,13 @@ value                {}",
                 self.input().pretty(),
                 self.nonce().pretty(),
                 self.as_legacy()
-                    .map(|tx| FixedBytes::from(tx.signature().r()).pretty())
-                    .unwrap_or_default(),
+                    .map_or_default(|tx| FixedBytes::from(tx.signature().r()).pretty()),
                 self.as_legacy()
-                    .map(|tx| FixedBytes::from(tx.signature().s()).pretty())
-                    .unwrap_or_default(),
+                    .map_or_default(|tx| FixedBytes::from(tx.signature().s()).pretty()),
                 self.to().pretty(),
                 self.ty(),
                 self.as_legacy()
-                    .map(|tx| (u64::from(tx.signature().v())).pretty())
-                    .unwrap_or_default(),
+                    .map_or_default(|tx| (u64::from(tx.signature().v())).pretty()),
                 self.value().pretty(),
             ),
         }
@@ -542,8 +534,7 @@ value                {}
 yParity              {}",
                 self.inner
                     .access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.block_hash.pretty(),
                 self.block_number.pretty(),
@@ -584,8 +575,7 @@ value                {}
 yParity              {}",
                 self.inner
                     .access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.block_hash.pretty(),
                 self.block_number.pretty(),
@@ -629,8 +619,7 @@ value                {}
 yParity              {}",
                 self.inner
                     .access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.blob_versioned_hashes().unwrap_or(&[]).pretty(),
                 self.block_hash.pretty(),
@@ -675,13 +664,11 @@ value                {}
 yParity              {}",
                 self.inner
                     .access_list()
-                    .map(|a| a.iter().collect::<Vec<_>>())
-                    .unwrap_or_default()
+                    .map_or_default(|a| a.iter().collect::<Vec<_>>())
                     .pretty(),
                 self.authorization_list()
                     .as_ref()
-                    .map(|l| serde_json::to_string(&l).unwrap())
-                    .unwrap_or_default(),
+                    .map_or_default(|l| serde_json::to_string(&l).unwrap()),
                 self.block_hash.pretty(),
                 self.block_number.pretty(),
                 self.chain_id().pretty(),
@@ -726,18 +713,15 @@ value                {}",
                 self.nonce().pretty(),
                 self.inner
                     .as_legacy()
-                    .map(|tx| FixedBytes::from(tx.signature().r()).pretty())
-                    .unwrap_or_default(),
+                    .map_or_default(|tx| FixedBytes::from(tx.signature().r()).pretty()),
                 self.inner
                     .as_legacy()
-                    .map(|tx| FixedBytes::from(tx.signature().s()).pretty())
-                    .unwrap_or_default(),
+                    .map_or_default(|tx| FixedBytes::from(tx.signature().s()).pretty()),
                 self.to().pretty(),
                 self.transaction_index.pretty(),
                 self.inner
                     .as_legacy()
-                    .map(|tx| (u64::from(tx.signature().v())).pretty())
-                    .unwrap_or_default(),
+                    .map_or_default(|tx| (u64::from(tx.signature().v())).pretty()),
                 self.value().pretty(),
             ),
         }

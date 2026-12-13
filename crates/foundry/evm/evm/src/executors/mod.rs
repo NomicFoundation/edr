@@ -314,8 +314,7 @@ impl<
         Ok(self
             .backend()
             .basic_ref(address)?
-            .map(|acc| acc.balance)
-            .unwrap_or_default())
+            .map_or_default(|acc| acc.balance))
     }
 
     /// Set the nonce of an account.
@@ -332,8 +331,7 @@ impl<
         Ok(self
             .backend()
             .basic_ref(address)?
-            .map(|acc| acc.nonce)
-            .unwrap_or_default())
+            .map_or_default(|acc| acc.nonce))
     }
 
     /// Set the code of an account.

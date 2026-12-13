@@ -407,13 +407,10 @@ fn is_declaration_attributed(
 
     let contract = contract_meta.contract.read();
     let contract_location = &contract.location;
-    if (contract_location.contains(location) || location.contains(contract_location))
-        && line == contract_location.get_starting_line_number()?
-    {
-        return Ok(true);
-    }
-
-    Ok(false)
+    Ok(
+        (contract_location.contains(location) || location.contains(contract_location))
+            && line == contract_location.get_starting_line_number()?,
+    )
 }
 
 /// Non-halt-reason-generic source-location resolver used by

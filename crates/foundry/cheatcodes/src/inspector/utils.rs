@@ -117,8 +117,7 @@ impl CommonCreateInput for &mut CreateInputs {
             .journaled_state
             .state
             .get(&self.caller())
-            .map(|acc| acc.info.nonce)
-            .unwrap_or_default();
+            .map_or_default(|acc| acc.info.nonce);
         let created_address = self.created_address(old_nonce);
         cheatcodes.allow_cheatcodes_on_create(ecx, self.caller(), created_address);
         created_address

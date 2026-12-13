@@ -1122,8 +1122,7 @@ impl<
             TxKind::Create => {
                 let nonce = self
                     .basic_ref(env.tx.caller())
-                    .map(|b| b.unwrap_or_default().nonce)
-                    .unwrap_or_default();
+                    .map_or_default(|b| b.unwrap_or_default().nonce);
                 env.tx.caller().create(nonce)
             }
         };
@@ -1381,8 +1380,7 @@ impl<
                             .journaled_state
                             .state
                             .get(&caller)
-                            .map(|acc| acc.info.clone())
-                            .unwrap_or_default();
+                            .map_or_default(|acc| acc.info.clone());
 
                         if !fork.db.cache.accounts.contains_key(&caller) {
                             // update the caller account which is required by the evm
@@ -1578,8 +1576,7 @@ impl<
                     .journaled_state
                     .state
                     .get(&context.tx.caller())
-                    .map(|acc| acc.info.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|acc| acc.info.clone());
 
                 if !fork.db.cache.accounts.contains_key(&caller) {
                     // update the caller account which is required by the evm
@@ -1973,10 +1970,7 @@ impl<
                     acc.storage.insert(
                         slot,
                         EvmStorageSlot::new_changed(
-                            acc.storage
-                                .get(&slot)
-                                .map(|s| s.present_value)
-                                .unwrap_or_default(),
+                            acc.storage.get(&slot).map_or_default(|s| s.present_value),
                             U256::from_be_bytes(value.0),
                             TransactionId::ZERO,
                         ),

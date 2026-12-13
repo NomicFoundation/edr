@@ -409,21 +409,19 @@ impl FuzzedCases {
     /// Returns the highest amount of gas spent on a fuzz case
     #[inline]
     pub fn highest_gas(&self, with_stipend: bool) -> u64 {
-        self.highest()
-            .map(|c| {
-                if with_stipend {
-                    c.gas
-                } else {
-                    c.gas - c.stipend
-                }
-            })
-            .unwrap_or_default()
+        self.highest().map_or_default(|c| {
+            if with_stipend {
+                c.gas
+            } else {
+                c.gas - c.stipend
+            }
+        })
     }
 
     /// Returns the lowest amount of gas spent on a fuzz case
     #[inline]
     pub fn lowest_gas(&self) -> u64 {
-        self.lowest().map(|c| c.gas).unwrap_or_default()
+        self.lowest().map_or_default(|c| c.gas)
     }
 }
 

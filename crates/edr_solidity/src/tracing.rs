@@ -154,8 +154,7 @@ impl SolidityTracingInspector {
             Some(
                 stack_data
                     .last()
-                    .map(std::slice::from_ref)
-                    .unwrap_or_default()
+                    .map_or_default(std::slice::from_ref)
                     .into(),
             )
         } else {

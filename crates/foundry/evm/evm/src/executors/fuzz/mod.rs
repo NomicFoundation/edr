@@ -641,8 +641,7 @@ impl<
             .iter()
             .filter_map(|worker| worker.first_case.as_ref())
             .min_by_key(|(run, _)| *run)
-            .map(|(_, case)| case.clone())
-            .unwrap_or_default();
+            .map_or_default(|(_, case)| case.clone());
         let last_run_worker_idx = workers
             .iter()
             .enumerate()

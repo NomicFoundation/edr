@@ -2426,8 +2426,7 @@ impl<
                 let (initialized, old_balance) = ecx
                     .journaled_state
                     .load_account(target)
-                    .map(|account| (account.info.exists(), account.info.balance))
-                    .unwrap_or_default();
+                    .map_or_default(|account| (account.info.exists(), account.info.balance));
 
                 // load balance of this account
                 let value = ecx

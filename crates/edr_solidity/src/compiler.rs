@@ -76,8 +76,7 @@ fn decode_evm_bytecode<BuildModelT: BuildModel>(
 
     let immutable_references = artifact
         .immutable_references()
-        .map(|refs| refs.values().flatten().copied().collect::<Vec<_>>())
-        .unwrap_or_default();
+        .map_or_default(|refs| refs.values().flatten().copied().collect::<Vec<_>>());
 
     let normalized_code = normalize_compiler_output_bytecode(
         artifact.object().to_owned(),

@@ -1454,10 +1454,7 @@ fn read_dir<
             },
             Err(e) => DirEntry {
                 errorMessage: e.to_string(),
-                path: e
-                    .path()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_default(),
+                path: e.path().map_or_default(|p| p.display().to_string()),
                 depth: e.depth() as u64,
                 isDir: false,
                 isSymlink: false,

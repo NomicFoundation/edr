@@ -195,8 +195,7 @@ impl OpenChainClient {
                     SelectorKind::Event(hash) => result.event.get(hash),
                 };
                 signatures
-                    .map(Option::as_deref)
-                    .unwrap_or_default()
+                    .map_or_default(Option::as_deref)
                     .unwrap_or_default()
                     .iter()
                     .map(|sig| sig.name.clone())
