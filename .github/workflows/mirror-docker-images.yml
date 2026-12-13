@@ -32,7 +32,7 @@ on:
 jobs:
   mirror:
     name: Mirror node images to GHCR
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Fork PRs get a read-only GITHUB_TOKEN and can't push to GHCR.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     permissions:

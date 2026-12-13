@@ -46,7 +46,7 @@ jobs:
 
   check-edr:
     name: Check EDR
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr-safety
     env:
       RUSTFLAGS: -Dwarnings
@@ -61,7 +61,7 @@ jobs:
 
   cargo-hack-edr:
     name: cargo-hack check EDR
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr
     permissions:
       contents: read
@@ -237,7 +237,7 @@ jobs:
 
   edr-style:
     name: Check EDR Style
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -268,7 +268,7 @@ jobs:
 
   edr-docs:
     name: Build EDR Docs
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -285,7 +285,7 @@ jobs:
 
   build-and-lint:
     name: Build and lint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr-safety
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,7 +309,7 @@ jobs:
 
   link-standalone-bins:
     name: Link standalone binaries
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -329,7 +329,7 @@ jobs:
 
   edr-napi-typings-file:
     name: Check that edr_napi typings file is up to date
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr-safety
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -348,7 +348,7 @@ jobs:
         run: git diff --exit-code
   edr-integration-tests:
     name: Run integration tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr-safety
     # Cap well below GHA's 6h ceiling so a hung compile fails fast rather
     # than burning a full job slot.
@@ -393,7 +393,7 @@ jobs:
 
   cooldown-check:
     name: cooldown check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check-edr
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -405,7 +405,7 @@ jobs:
 
   actionlint:
     name: Lint GitHub Actions workflows
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -421,7 +421,7 @@ jobs:
 
   zizmor:
     name: Audit GitHub Actions security (zizmor)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
