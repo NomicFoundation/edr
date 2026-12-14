@@ -232,8 +232,10 @@ fn find_artifact_files(artifacts_dir: &Path) -> Result<Vec<PathBuf>, ArtifactLoa
             // Errors are kept so that they're propagated by `collect` below.
             entry.as_ref().map_or(true, |entry| {
                 // Depth 1 entries are top-level files, which are ignored.
+                // Like Hardhat, anything that isn't a directory counts as a
+                // file, so that symlinked artifacts are read through the link.
                 entry.depth() >= 2
-                    && entry.file_type().is_file()
+                    && !entry.file_type().is_dir()
                     && entry.path().extension().is_some_and(|ext| ext == "json")
             })
         })
@@ -624,6 +626,29 @@ mod tests {
                 .object,
             BytecodeObject::Bytecode("0x6001".parse().unwrap())
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn load_artifacts_reads_symlinked_artifact_files() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let artifacts_dir = temp_dir.path().join("artifacts");
+
+        let target = temp_dir.path().join("Foo.json");
+        std::fs::write(
+            &target,
+            serde_json::to_vec(&minimal_artifact("Foo", "contracts/Foo.sol")).unwrap(),
+        )
+        .unwrap();
+
+        let contract_dir = artifacts_dir.join("contracts/Foo.sol");
+        std::fs::create_dir_all(&contract_dir).unwrap();
+        std::os::unix::fs::symlink(&target, contract_dir.join("Foo.json")).unwrap();
+
+        let artifacts = load_artifacts(&artifacts_dir).unwrap();
+
+        assert_eq!(artifacts.len(), 1);
+        assert_eq!(artifacts[0].id.name, "Foo");
     }
 
     #[test]
