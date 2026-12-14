@@ -5,37 +5,10 @@ import * as os from "os";
 
 import { ContractDecoder } from "..";
 
+// Loading a real Hardhat v3 artifacts directory is covered by
+// `js/integration-tests/solidity-tests/test/contractDecoder.ts`.
 describe("ContractDecoder", () => {
   describe("fromProject", () => {
-    // A real-world Hardhat v3 artifacts directory with build infos.
-    const artifactsDir = path.join(
-      __dirname,
-      "../../../js/integration-tests/solidity-tests/artifacts"
-    );
-
-    it("loads build infos from an artifacts directory", function () {
-      if (!fs.existsSync(path.join(artifactsDir, "build-info"))) {
-        this.skip();
-      }
-
-      const decoder = ContractDecoder.fromProject({ artifactsDir });
-      assert.instanceOf(decoder, ContractDecoder);
-    });
-
-    it("accepts an explicit build info directory", function () {
-      const buildInfoDir = path.join(artifactsDir, "build-info");
-      if (!fs.existsSync(buildInfoDir)) {
-        this.skip();
-      }
-
-      const decoder = ContractDecoder.fromProject({
-        artifactsDir,
-        buildInfoDir,
-        ignoreContracts: false,
-      });
-      assert.instanceOf(decoder, ContractDecoder);
-    });
-
     it("creates an empty decoder for a project without build infos", function () {
       const decoder = ContractDecoder.fromProject({
         artifactsDir: path.join(__dirname, "does-not-exist"),
