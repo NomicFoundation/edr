@@ -9,7 +9,7 @@
 //! - `artifacts/build-info/<build info id>.output.json` — compiler output
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::BTreeMap,
     path::{Path, PathBuf},
 };
 
@@ -200,10 +200,6 @@ pub struct LoadedArtifact {
 /// top-level [`BUILD_INFO_DIR_NAME`] directory. A missing directory yields an
 /// empty list.
 fn load_artifacts(artifacts_dir: &Path) -> Result<Vec<LoadedArtifact>, ArtifactLoadError> {
-    // Cache of build info id → solc version, as multiple artifacts usually
-    // share a build info.
-    let mut solc_versions: HashMap<String, Option<Version>> = HashMap::new();
-
     find_artifact_files(artifacts_dir)?
         .into_iter()
         .map(|path| {
@@ -232,14 +228,12 @@ fn load_artifacts(artifacts_dir: &Path) -> Result<Vec<LoadedArtifact>, ArtifactL
                 .as_deref()
                 .ok_or_else(|| ArtifactLoadError::MissingBuildInfoId { path: path.clone() })?;
 
-            let solc_version = solc_versions
-                .entry(build_info_id.to_string())
-                .or_insert_with(|| solc_version_from_build_info_id(build_info_id))
-                .clone()
-                .ok_or_else(|| ArtifactLoadError::InvalidBuildInfoId {
+            let solc_version = solc_version_from_build_info_id(build_info_id).ok_or_else(|| {
+                ArtifactLoadError::InvalidBuildInfoId {
                     path: path.clone(),
                     build_info_id: build_info_id.to_string(),
-                })?;
+                }
+            })?;
 
             to_loaded_artifact(&path, artifact, solc_version)
         })
