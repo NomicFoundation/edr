@@ -132,7 +132,7 @@ pub(crate) fn load_project_inputs(
         }
     }
 
-    let test_suites = resolve_test_suites(&artifacts, test_suites)?;
+    let test_suites = resolve_test_suites(&artifacts, artifacts_directories, test_suites)?;
 
     let artifact_contracts = artifacts
         .into_iter()
@@ -161,6 +161,7 @@ pub(crate) fn load_project_inputs(
 /// A reference that matches more than one distinct artifact is rejected.
 fn resolve_test_suites(
     artifacts: &[LoadedArtifact],
+    artifacts_directories: &[String],
     test_suites: Vec<TestSuiteReference>,
 ) -> napi::Result<Vec<edr_artifact::ArtifactId>> {
     test_suites
@@ -182,8 +183,10 @@ fn resolve_test_suites(
                 [] => Err(napi::Error::new(
                     napi::Status::GenericFailure,
                     format!(
-                        "Unknown test suite contract: {}:{}",
-                        test_suite.source, test_suite.name
+                        "Unknown test suite contract: {}:{} (searched artifact directories: {})",
+                        test_suite.source,
+                        test_suite.name,
+                        artifacts_directories.join(", ")
                     ),
                 )),
                 ids => Err(napi::Error::new(
@@ -269,7 +272,7 @@ mod tests {
         let artifacts = [artifact("test/A.t.sol", "project/test/A.t.sol", "A")];
 
         for source in ["test/A.t.sol", "project/test/A.t.sol"] {
-            let ids = resolve_test_suites(&artifacts, vec![reference(source, "A")]).unwrap();
+            let ids = resolve_test_suites(&artifacts, &[], vec![reference(source, "A")]).unwrap();
             assert_eq!(ids, vec![artifacts[0].id.clone()]);
         }
     }
@@ -281,7 +284,8 @@ mod tests {
             artifact("test/A.t.sol", "project/test/A.t.sol", "A"),
         ];
 
-        let ids = resolve_test_suites(&artifacts, vec![reference("test/A.t.sol", "A")]).unwrap();
+        let ids =
+            resolve_test_suites(&artifacts, &[], vec![reference("test/A.t.sol", "A")]).unwrap();
         assert_eq!(ids, vec![artifacts[0].id.clone()]);
     }
 
@@ -294,8 +298,12 @@ mod tests {
             artifact("project/test/A.t.sol", "project/project/test/A.t.sol", "A"),
         ];
 
-        let error = resolve_test_suites(&artifacts, vec![reference("project/test/A.t.sol", "A")])
-            .unwrap_err();
+        let error = resolve_test_suites(
+            &artifacts,
+            &[],
+            vec![reference("project/test/A.t.sol", "A")],
+        )
+        .unwrap_err();
         assert_eq!(
             error.reason,
             "Ambiguous test suite contract: project/test/A.t.sol:A matches \
@@ -306,10 +314,19 @@ mod tests {
     #[test]
     fn resolve_test_suites_rejects_unknown_references() {
         let artifacts = [artifact("test/A.t.sol", "project/test/A.t.sol", "A")];
+        let artifacts_directories = ["artifacts".to_string(), "test-artifacts".to_string()];
 
-        let error =
-            resolve_test_suites(&artifacts, vec![reference("test/A.t.sol", "B")]).unwrap_err();
-        assert_eq!(error.reason, "Unknown test suite contract: test/A.t.sol:B");
+        let error = resolve_test_suites(
+            &artifacts,
+            &artifacts_directories,
+            vec![reference("test/A.t.sol", "B")],
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.reason,
+            "Unknown test suite contract: test/A.t.sol:B (searched artifact directories: \
+             artifacts, test-artifacts)"
+        );
     }
 
     #[test]
