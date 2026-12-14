@@ -348,7 +348,7 @@ impl EdrContext {
                         load_project_inputs(&artifacts_directories, test_suites)
                     })
                     .await
-                    .expect("Failed to join artifact loading thread")?;
+                    .map_err(|error| napi::Error::from_reason(error.to_string()))??;
 
                 let tracing_config = edr_napi_core::solidity::config::TracingConfigWithBuffers {
                     build_infos: Some(napi::Either::B(build_infos)),
