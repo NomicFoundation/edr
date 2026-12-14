@@ -157,6 +157,8 @@ pub(crate) fn load_project_inputs(
 /// Resolves test suite references to the ids of the loaded artifacts. The
 /// reference's source may be either the user-facing source name or the
 /// compiler input source name.
+///
+/// A reference that matches more than one distinct artifact is rejected.
 fn resolve_test_suites(
     artifacts: &[LoadedArtifact],
     test_suites: Vec<TestSuiteReference>,
@@ -164,23 +166,113 @@ fn resolve_test_suites(
     test_suites
         .into_iter()
         .map(|test_suite| {
-            artifacts
-                .iter()
-                .find(|artifact| {
-                    artifact.id.name == test_suite.name
-                        && (artifact.user_source_name == test_suite.source
-                            || artifact.id.source == Path::new(&test_suite.source))
-                })
-                .map(|artifact| artifact.id.clone())
-                .ok_or_else(|| {
-                    napi::Error::new(
-                        napi::Status::GenericFailure,
-                        format!(
-                            "Unknown test suite contract: {}:{}",
-                            test_suite.source, test_suite.name
-                        ),
-                    )
-                })
+            let mut matches: Vec<&edr_artifact::ArtifactId> = Vec::new();
+            for artifact in artifacts {
+                if artifact.id.name == test_suite.name
+                    && (artifact.user_source_name == test_suite.source
+                        || artifact.id.source == Path::new(&test_suite.source))
+                    && !matches.contains(&&artifact.id)
+                {
+                    matches.push(&artifact.id);
+                }
+            }
+
+            match matches.as_slice() {
+                [id] => Ok((*id).clone()),
+                [] => Err(napi::Error::new(
+                    napi::Status::GenericFailure,
+                    format!(
+                        "Unknown test suite contract: {}:{}",
+                        test_suite.source, test_suite.name
+                    ),
+                )),
+                ids => Err(napi::Error::new(
+                    napi::Status::GenericFailure,
+                    format!(
+                        "Ambiguous test suite contract: {}:{} matches {}",
+                        test_suite.source,
+                        test_suite.name,
+                        ids.iter()
+                            .map(|id| id.identifier())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                )),
+            }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use foundry_compilers::artifacts::CompactContractBytecode;
+
+    use super::*;
+
+    fn artifact(user_source_name: &str, input_source_name: &str, name: &str) -> LoadedArtifact {
+        LoadedArtifact {
+            id: edr_artifact::ArtifactId {
+                name: name.to_string(),
+                source: input_source_name.into(),
+                version: "0.8.24".parse().unwrap(),
+            },
+            user_source_name: user_source_name.to_string(),
+            contract: CompactContractBytecode::default(),
+        }
+    }
+
+    fn reference(source: &str, name: &str) -> TestSuiteReference {
+        TestSuiteReference {
+            source: source.to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    #[test]
+    fn resolve_test_suites_accepts_either_source_name() {
+        let artifacts = [artifact("test/A.t.sol", "project/test/A.t.sol", "A")];
+
+        for source in ["test/A.t.sol", "project/test/A.t.sol"] {
+            let ids = resolve_test_suites(&artifacts, vec![reference(source, "A")]).unwrap();
+            assert_eq!(ids, vec![artifacts[0].id.clone()]);
+        }
+    }
+
+    #[test]
+    fn resolve_test_suites_accepts_the_same_artifact_loaded_twice() {
+        let artifacts = [
+            artifact("test/A.t.sol", "project/test/A.t.sol", "A"),
+            artifact("test/A.t.sol", "project/test/A.t.sol", "A"),
+        ];
+
+        let ids = resolve_test_suites(&artifacts, vec![reference("test/A.t.sol", "A")]).unwrap();
+        assert_eq!(ids, vec![artifacts[0].id.clone()]);
+    }
+
+    #[test]
+    fn resolve_test_suites_rejects_ambiguous_references() {
+        // The reference matches the first artifact's input source name and
+        // the second artifact's user-facing source name.
+        let artifacts = [
+            artifact("test/A.t.sol", "project/test/A.t.sol", "A"),
+            artifact("project/test/A.t.sol", "project/project/test/A.t.sol", "A"),
+        ];
+
+        let error = resolve_test_suites(&artifacts, vec![reference("project/test/A.t.sol", "A")])
+            .unwrap_err();
+        assert_eq!(
+            error.reason,
+            "Ambiguous test suite contract: project/test/A.t.sol:A matches \
+             project/test/A.t.sol:A, project/project/test/A.t.sol:A"
+        );
+    }
+
+    #[test]
+    fn resolve_test_suites_rejects_unknown_references() {
+        let artifacts = [artifact("test/A.t.sol", "project/test/A.t.sol", "A")];
+
+        let error =
+            resolve_test_suites(&artifacts, vec![reference("test/A.t.sol", "B")]).unwrap_err();
+        assert_eq!(error.reason, "Unknown test suite contract: test/A.t.sol:B");
+    }
 }
