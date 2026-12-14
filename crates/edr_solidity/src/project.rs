@@ -298,10 +298,15 @@ pub fn solc_version_from_build_info_id(build_info_id: &str) -> Option<Version> {
         return None;
     }
 
-    let mut version_parts = version.split('_');
-    let major = version_parts.next()?.parse().ok()?;
-    let minor = version_parts.next()?.parse().ok()?;
-    let patch = version_parts.next()?.parse().ok()?;
+    // Only plain digits without leading zeros, as in a semver version.
+    let mut version_parts = version.split('_').map(|part| {
+        let is_numeric_identifier =
+            part.bytes().all(|b| b.is_ascii_digit()) && (part == "0" || !part.starts_with('0'));
+        is_numeric_identifier.then(|| part.parse().ok()).flatten()
+    });
+    let major = version_parts.next()??;
+    let minor = version_parts.next()??;
+    let patch = version_parts.next()??;
     if version_parts.next().is_some() {
         return None;
     }
@@ -588,6 +593,10 @@ mod tests {
         assert_eq!(solc_version_from_build_info_id("solc-0_8_24"), None);
         // Incomplete version.
         assert_eq!(solc_version_from_build_info_id("solc-0_8-abc123"), None);
+        // Version numbers are plain digits without leading zeros.
+        assert_eq!(solc_version_from_build_info_id("solc-+0_8_24-aa"), None);
+        assert_eq!(solc_version_from_build_info_id("solc-00_8_24-aa"), None);
+        assert_eq!(solc_version_from_build_info_id("solc-0_08_24-aa"), None);
         // Non-hexadecimal hash.
         assert_eq!(solc_version_from_build_info_id("solc-0_8_24-xyz"), None);
         // Compiler type must start with a letter.
