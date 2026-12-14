@@ -221,6 +221,42 @@ mod tests {
         }
     }
 
+    /// Writes a minimal `hh3-artifact-1` file for `name` to `artifacts_dir`.
+    fn write_artifact(artifacts_dir: &Path, user_source_name: &str, name: &str) {
+        let contract_dir = artifacts_dir.join(user_source_name);
+        std::fs::create_dir_all(&contract_dir).unwrap();
+
+        let artifact = serde_json::json!({
+            "_format": "hh3-artifact-1",
+            "contractName": name,
+            "sourceName": user_source_name,
+            "inputSourceName": format!("project/{user_source_name}"),
+            "abi": [],
+            "bytecode": "0x6080",
+            "deployedBytecode": "0x6001",
+            "linkReferences": {},
+            "deployedLinkReferences": {},
+            "buildInfoId": "solc-0_8_24-aa",
+        });
+        std::fs::write(
+            contract_dir.join(format!("{name}.json")),
+            artifact.to_string(),
+        )
+        .unwrap();
+    }
+
+    /// Writes a build info file to `artifacts_dir`, and its output file when
+    /// `output` is provided.
+    fn write_build_info(artifacts_dir: &Path, id: &str, build_info: &str, output: Option<&str>) {
+        let build_info_dir = default_build_info_dir(artifacts_dir);
+        std::fs::create_dir_all(&build_info_dir).unwrap();
+
+        std::fs::write(build_info_dir.join(format!("{id}.json")), build_info).unwrap();
+        if let Some(output) = output {
+            std::fs::write(build_info_dir.join(format!("{id}.output.json")), output).unwrap();
+        }
+    }
+
     fn reference(source: &str, name: &str) -> TestSuiteReference {
         TestSuiteReference {
             source: source.to_string(),
@@ -274,5 +310,76 @@ mod tests {
         let error =
             resolve_test_suites(&artifacts, vec![reference("test/A.t.sol", "B")]).unwrap_err();
         assert_eq!(error.reason, "Unknown test suite contract: test/A.t.sol:B");
+    }
+
+    #[test]
+    fn load_project_inputs_merges_artifact_directories() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let contracts_dir = temp_dir.path().join("artifacts");
+        let tests_dir = temp_dir.path().join("test-artifacts");
+
+        write_artifact(&contracts_dir, "contracts/Counter.sol", "Counter");
+        write_build_info(&contracts_dir, "solc-0_8_24-aa", "contracts", Some("{}"));
+
+        write_artifact(&tests_dir, "test/Counter.t.sol", "CounterTest");
+        write_build_info(&tests_dir, "solc-0_8_24-bb", "tests", Some("{}"));
+
+        let inputs = load_project_inputs(
+            &[
+                contracts_dir.to_str().unwrap().to_string(),
+                tests_dir.to_str().unwrap().to_string(),
+            ],
+            // The suite lives in the second directory.
+            vec![reference("test/Counter.t.sol", "CounterTest")],
+        )
+        .unwrap();
+
+        let artifact_ids: Vec<String> = inputs
+            .artifact_contracts
+            .iter()
+            .map(|(id, _contract)| id.identifier())
+            .collect();
+        assert_eq!(
+            artifact_ids,
+            [
+                "project/contracts/Counter.sol:Counter",
+                "project/test/Counter.t.sol:CounterTest",
+            ]
+        );
+
+        let test_suite_ids: Vec<String> = inputs
+            .test_suites
+            .iter()
+            .map(edr_artifact::ArtifactId::identifier)
+            .collect();
+        assert_eq!(test_suite_ids, ["project/test/Counter.t.sol:CounterTest"]);
+
+        let build_infos: Vec<&[u8]> = inputs
+            .build_infos
+            .iter()
+            .map(|build_info| build_info.build_info.as_ref())
+            .collect();
+        assert_eq!(build_infos, [b"contracts".as_slice(), b"tests".as_slice()]);
+    }
+
+    #[test]
+    fn load_project_inputs_rejects_build_infos_without_output() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let artifacts_dir = temp_dir.path();
+
+        write_build_info(artifacts_dir, "solc-0_8_24-aa", "{}", None);
+
+        let Err(error) =
+            load_project_inputs(&[artifacts_dir.to_str().unwrap().to_string()], vec![])
+        else {
+            panic!("expected the missing output file to be rejected");
+        };
+        assert!(
+            error
+                .reason
+                .starts_with("Missing output file for build info 'solc-0_8_24-aa' in "),
+            "{}",
+            error.reason
+        );
     }
 }

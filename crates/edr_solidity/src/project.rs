@@ -752,6 +752,41 @@ mod tests {
     }
 
     #[test]
+    fn load_artifacts_rejects_invalid_json() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let artifacts_dir = temp_dir.path();
+
+        let contract_dir = artifacts_dir.join("contracts/Foo.sol");
+        std::fs::create_dir_all(&contract_dir).unwrap();
+        let artifact_path = contract_dir.join("Foo.json");
+        std::fs::write(&artifact_path, "not json").unwrap();
+
+        let error = load_artifacts(artifacts_dir).unwrap_err();
+        assert!(matches!(
+            error,
+            ArtifactLoadError::InvalidJson { path, .. } if path == artifact_path
+        ));
+    }
+
+    #[test]
+    fn load_artifacts_rejects_invalid_bytecode() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let artifacts_dir = temp_dir.path();
+
+        // Without link references the bytecode must be valid hex.
+        let mut artifact = minimal_artifact("Foo", "contracts/Foo.sol");
+        artifact["bytecode"] = "invalid bytecode".into();
+        write_artifact(artifacts_dir, "contracts/Foo.sol", "Foo", &artifact);
+
+        let error = load_artifacts(artifacts_dir).unwrap_err();
+        assert!(matches!(
+            error,
+            ArtifactLoadError::InvalidBytecode { path, .. }
+                if path == artifacts_dir.join("contracts/Foo.sol/Foo.json")
+        ));
+    }
+
+    #[test]
     fn load_artifacts_rejects_missing_and_invalid_build_info_ids() {
         let temp_dir = tempfile::tempdir().unwrap();
         let artifacts_dir = temp_dir.path();
