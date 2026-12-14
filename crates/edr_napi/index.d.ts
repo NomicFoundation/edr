@@ -20,8 +20,12 @@ export declare class ContractDecoder {
   constructor()
   /** Creates a new instance with the provided configuration. */
   static withContracts(config: TracingConfigWithBuffers): ContractDecoder
-  /** Creates a new instance by reading the project's build infos from disk. */
-  static fromProject(config: ProjectArtifactsConfig): ContractDecoder
+  /**
+   * Creates a new instance by reading the project's build infos from disk.
+   *
+   * The build infos are read and parsed on a separate thread, so the event loop is not blocked.
+   */
+  static fromProject(config: ProjectArtifactsConfig): Promise<ContractDecoder>
 }
 
 export declare class EdrContext {

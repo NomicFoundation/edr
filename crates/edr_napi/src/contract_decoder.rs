@@ -54,19 +54,22 @@ impl ContractDecoder {
     }
 
     #[doc = "Creates a new instance by reading the project's build infos from disk."]
-    #[napi(factory, catch_unwind)]
-    pub fn from_project(config: ProjectArtifactsConfig) -> napi::Result<Self> {
+    #[doc = ""]
+    #[doc = "The build infos are read and parsed on a separate thread, so the event loop is not blocked."]
+    #[napi(catch_unwind)]
+    pub async fn from_project(config: ProjectArtifactsConfig) -> napi::Result<Self> {
         let build_info_dir = config.build_info_dir.map_or_else(
             || edr_solidity::project::default_build_info_dir(Path::new(&config.artifacts_dir)),
             PathBuf::from,
         );
 
-        let build_info_config =
+        let contract_decoder = napi::tokio::task::spawn_blocking(move || {
             edr_solidity::project::load_build_info_config(&build_info_dir, config.ignore_contracts)
-                .map_err(|error| napi::Error::from_reason(error.to_string()))?;
-
-        let contract_decoder =
-            edr_solidity::contract_decoder::ContractDecoder::new(build_info_config);
+                .map(edr_solidity::contract_decoder::ContractDecoder::new)
+                .map_err(|error| napi::Error::from_reason(error.to_string()))
+        })
+        .await
+        .map_err(|error| napi::Error::from_reason(error.to_string()))??;
 
         Ok(Self {
             inner: Arc::new(RwLock::new(contract_decoder)),

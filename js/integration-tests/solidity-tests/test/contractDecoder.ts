@@ -17,15 +17,15 @@ describe("ContractDecoder.fromProject", () => {
     await TestContext.setup();
   });
 
-  it("loads build infos from an artifacts directory", function () {
-    const decoder = ContractDecoder.fromProject({
+  it("loads build infos from an artifacts directory", async function () {
+    const decoder = await ContractDecoder.fromProject({
       artifactsDir: ARTIFACTS_DIR,
     });
     assert.ok(decoder instanceof ContractDecoder);
   });
 
-  it("accepts an explicit build info directory", function () {
-    const decoder = ContractDecoder.fromProject({
+  it("accepts an explicit build info directory", async function () {
+    const decoder = await ContractDecoder.fromProject({
       artifactsDir: ARTIFACTS_DIR,
       buildInfoDir: path.join(ARTIFACTS_DIR, "build-info"),
       ignoreContracts: false,
