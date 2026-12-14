@@ -96,7 +96,6 @@ napi-build = "2.3"
 # link without a Node host. Kept out of [dependencies] so the published addon
 # links against Node's symbols directly and doesn't ship libloading resolution.
 napi = { version = "3", default-features = false, features = ["dyn-symbols"] }
-tempfile.workspace = true
 
 [features]
 op = ["dep:edr_op"]

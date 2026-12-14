@@ -87,6 +87,47 @@ pub enum ArtifactLoadError {
         /// The underlying hex decoding error.
         error: FromHexError,
     },
+    /// A build info file has no matching output file.
+    #[error("Missing output file for build info '{id}' in '{build_info_dir}'")]
+    MissingBuildInfoOutput {
+        /// The id of the build info.
+        id: String,
+        /// The directory that contains the build info.
+        build_info_dir: PathBuf,
+    },
+    /// A test suite reference matches none of the loaded artifacts.
+    #[error(
+        "Unknown test suite contract: {source_name}:{name} (searched artifact directories: {})",
+        join(.artifacts_dirs.iter().map(|dir| dir.display()))
+    )]
+    UnknownTestSuite {
+        /// The source name of the reference.
+        source_name: String,
+        /// The contract name of the reference.
+        name: String,
+        /// The artifact directories that were searched.
+        artifacts_dirs: Vec<PathBuf>,
+    },
+    /// A test suite reference matches more than one distinct artifact.
+    #[error(
+        "Ambiguous test suite contract: {source_name}:{name} matches {}",
+        join(.matches.iter().map(ArtifactId::identifier))
+    )]
+    AmbiguousTestSuite {
+        /// The source name of the reference.
+        source_name: String,
+        /// The contract name of the reference.
+        name: String,
+        /// The ids of the matching artifacts.
+        matches: Vec<ArtifactId>,
+    },
+}
+
+fn join(items: impl Iterator<Item = impl ToString>) -> String {
+    items
+        .map(|item| item.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Library link references as stored in Hardhat v3 artifact files: source
@@ -495,33 +536,14 @@ pub fn load_build_info_config(
     build_info_dir: &Path,
     ignore_contracts: Option<bool>,
 ) -> Result<BuildInfoConfig, BuildInfoConfigLoadError> {
-    let buffers = find_build_info_files(build_info_dir)?
-        .into_iter()
-        .filter_map(|build_info| {
-            let output_path = build_info.output_path?;
-
-            let result = std::fs::read(&build_info.build_info_path)
-                .map_err(|error| ArtifactLoadError::Io {
-                    path: build_info.build_info_path,
-                    error,
-                })
-                .and_then(|build_info_buffer| {
-                    let output_buffer =
-                        std::fs::read(&output_path).map_err(|error| ArtifactLoadError::Io {
-                            path: output_path,
-                            error,
-                        })?;
-
-                    Ok((build_info_buffer, output_buffer))
-                });
-
-            Some(result)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let buffers = read_build_infos(build_info_dir, true)?;
 
     let build_infos = buffers
         .iter()
-        .map(|(build_info, output)| BuildInfoBufferSeparateOutput { build_info, output })
+        .map(|buffers| BuildInfoBufferSeparateOutput {
+            build_info: &buffers.build_info,
+            output: &buffers.output,
+        })
         .collect();
 
     let config = BuildInfoConfig::parse_from_buffers(BuildInfoConfigWithBuffers {
@@ -530,6 +552,143 @@ pub fn load_build_info_config(
     })?;
 
     Ok(config)
+}
+
+/// The contents of a build info file and of its output file.
+#[derive(Clone, Debug)]
+pub struct BuildInfoAndOutput {
+    /// The contents of the `<id>.json` file.
+    pub build_info: Vec<u8>,
+    /// The contents of the `<id>.output.json` file.
+    pub output: Vec<u8>,
+}
+
+/// Reads the build info and output file pairs in `build_info_dir`. A build
+/// info without an output file is skipped when `skip_missing_outputs` is set,
+/// and rejected otherwise.
+fn read_build_infos(
+    build_info_dir: &Path,
+    skip_missing_outputs: bool,
+) -> Result<Vec<BuildInfoAndOutput>, ArtifactLoadError> {
+    let read =
+        |path: PathBuf| std::fs::read(&path).map_err(|error| ArtifactLoadError::Io { path, error });
+
+    let mut buffers = Vec::new();
+    for build_info in find_build_info_files(build_info_dir)? {
+        let Some(output_path) = build_info.output_path else {
+            if skip_missing_outputs {
+                continue;
+            }
+
+            return Err(ArtifactLoadError::MissingBuildInfoOutput {
+                id: build_info.id,
+                build_info_dir: build_info_dir.to_path_buf(),
+            });
+        };
+
+        buffers.push(BuildInfoAndOutput {
+            build_info: read(build_info.build_info_path)?,
+            output: read(output_path)?,
+        });
+    }
+
+    Ok(buffers)
+}
+
+/// A reference to a test suite contract.
+#[derive(Clone, Debug)]
+pub struct TestSuiteReference {
+    /// Either the user-facing source name or the compiler input source name
+    /// of the contract.
+    pub source: String,
+    /// The name of the contract.
+    pub name: String,
+}
+
+/// The Solidity test inputs loaded from artifact directories on disk.
+#[derive(Debug)]
+pub struct ProjectInputs {
+    /// All of the project's compilation artifacts.
+    pub artifacts: Vec<LoadedArtifact>,
+    /// The resolved ids of the test suites to execute.
+    pub test_suites: Vec<ArtifactId>,
+    /// The build infos of the project.
+    pub build_infos: Vec<BuildInfoAndOutput>,
+}
+
+/// Loads all artifacts and build infos from the provided artifact directories
+/// and resolves the test suite references against them.
+///
+/// Unlike [`load_build_info_config`], a build info without an output file is
+/// rejected.
+pub fn load_project_inputs(
+    artifacts_dirs: &[impl AsRef<Path>],
+    test_suites: &[TestSuiteReference],
+) -> Result<ProjectInputs, ArtifactLoadError> {
+    let mut artifacts = Vec::new();
+    let mut build_infos = Vec::new();
+
+    for artifacts_dir in artifacts_dirs {
+        let artifacts_dir = artifacts_dir.as_ref();
+
+        artifacts.extend(load_artifacts(artifacts_dir)?);
+        build_infos.extend(read_build_infos(
+            &default_build_info_dir(artifacts_dir),
+            false,
+        )?);
+    }
+
+    let test_suites = resolve_test_suites(&artifacts, artifacts_dirs, test_suites)?;
+
+    Ok(ProjectInputs {
+        artifacts,
+        test_suites,
+        build_infos,
+    })
+}
+
+/// Resolves test suite references to the ids of the loaded artifacts. The
+/// reference's source may be either the user-facing source name or the
+/// compiler input source name.
+///
+/// A reference that matches more than one distinct artifact is rejected.
+fn resolve_test_suites(
+    artifacts: &[LoadedArtifact],
+    artifacts_dirs: &[impl AsRef<Path>],
+    test_suites: &[TestSuiteReference],
+) -> Result<Vec<ArtifactId>, ArtifactLoadError> {
+    test_suites
+        .iter()
+        .map(|test_suite| {
+            let mut matches: Vec<&ArtifactId> = Vec::new();
+            for artifact in artifacts {
+                if artifact.id.name == test_suite.name
+                    && (artifact.user_source_name == test_suite.source
+                        || artifact.id.source == Path::new(&test_suite.source))
+                    && !matches.contains(&&artifact.id)
+                {
+                    matches.push(&artifact.id);
+                }
+            }
+
+            match matches.as_slice() {
+                [id] => Ok((*id).clone()),
+                [] => Err(ArtifactLoadError::UnknownTestSuite {
+                    source_name: test_suite.source.clone(),
+                    name: test_suite.name.clone(),
+                    artifacts_dirs: artifacts_dirs
+                        .iter()
+                        .map(|dir| dir.as_ref().to_path_buf())
+                        .collect(),
+                }),
+                ids => Err(ArtifactLoadError::AmbiguousTestSuite {
+                    source_name: test_suite.source.clone(),
+                    name: test_suite.name.clone(),
+                    matches: ids.iter().copied().cloned().collect(),
+                }),
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -945,5 +1104,185 @@ mod tests {
         let missing_dir = temp_dir.path().join("does-not-exist");
 
         assert!(find_build_info_files(&missing_dir).unwrap().is_empty());
+    }
+
+    fn loaded_artifact(
+        user_source_name: &str,
+        input_source_name: &str,
+        name: &str,
+    ) -> LoadedArtifact {
+        LoadedArtifact {
+            id: ArtifactId {
+                name: name.to_string(),
+                source: input_source_name.into(),
+                version: Version::new(0, 8, 24),
+            },
+            user_source_name: user_source_name.to_string(),
+            contract: CompactContractBytecode::default(),
+        }
+    }
+
+    fn reference(source: &str, name: &str) -> TestSuiteReference {
+        TestSuiteReference {
+            source: source.to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    /// Writes a build info file to `artifacts_dir`, and its output file when
+    /// `output` is provided.
+    fn write_build_info(artifacts_dir: &Path, id: &str, build_info: &str, output: Option<&str>) {
+        let build_info_dir = default_build_info_dir(artifacts_dir);
+        std::fs::create_dir_all(&build_info_dir).unwrap();
+
+        std::fs::write(build_info_dir.join(format!("{id}.json")), build_info).unwrap();
+        if let Some(output) = output {
+            std::fs::write(build_info_dir.join(format!("{id}.output.json")), output).unwrap();
+        }
+    }
+
+    const NO_DIRS: &[&Path] = &[];
+
+    #[test]
+    fn resolve_test_suites_accepts_either_source_name() {
+        let artifacts = [loaded_artifact("test/A.t.sol", "project/test/A.t.sol", "A")];
+
+        for source in ["test/A.t.sol", "project/test/A.t.sol"] {
+            let ids = resolve_test_suites(&artifacts, NO_DIRS, &[reference(source, "A")]).unwrap();
+            assert_eq!(ids, vec![artifacts[0].id.clone()]);
+        }
+    }
+
+    #[test]
+    fn resolve_test_suites_accepts_the_same_artifact_loaded_twice() {
+        let artifacts = [
+            loaded_artifact("test/A.t.sol", "project/test/A.t.sol", "A"),
+            loaded_artifact("test/A.t.sol", "project/test/A.t.sol", "A"),
+        ];
+
+        let ids =
+            resolve_test_suites(&artifacts, NO_DIRS, &[reference("test/A.t.sol", "A")]).unwrap();
+        assert_eq!(ids, vec![artifacts[0].id.clone()]);
+    }
+
+    #[test]
+    fn resolve_test_suites_rejects_ambiguous_references() {
+        // The reference matches the first artifact's input source name and
+        // the second artifact's user-facing source name.
+        let artifacts = [
+            loaded_artifact("test/A.t.sol", "project/test/A.t.sol", "A"),
+            loaded_artifact("project/test/A.t.sol", "project/project/test/A.t.sol", "A"),
+        ];
+
+        let error = resolve_test_suites(
+            &artifacts,
+            NO_DIRS,
+            &[reference("project/test/A.t.sol", "A")],
+        )
+        .unwrap_err();
+
+        assert!(matches!(
+            &error,
+            ArtifactLoadError::AmbiguousTestSuite { matches, .. }
+                if *matches == [artifacts[0].id.clone(), artifacts[1].id.clone()]
+        ));
+        // The message is matched on by consumers of the N-API.
+        assert_eq!(
+            error.to_string(),
+            "Ambiguous test suite contract: project/test/A.t.sol:A matches \
+             project/test/A.t.sol:A, project/project/test/A.t.sol:A"
+        );
+    }
+
+    #[test]
+    fn resolve_test_suites_rejects_unknown_references() {
+        let artifacts = [loaded_artifact("test/A.t.sol", "project/test/A.t.sol", "A")];
+
+        let error = resolve_test_suites(
+            &artifacts,
+            &["artifacts", "test-artifacts"],
+            &[reference("test/A.t.sol", "B")],
+        )
+        .unwrap_err();
+
+        assert!(matches!(error, ArtifactLoadError::UnknownTestSuite { .. }));
+        // The message is matched on by consumers of the N-API.
+        assert_eq!(
+            error.to_string(),
+            "Unknown test suite contract: test/A.t.sol:B (searched artifact directories: \
+             artifacts, test-artifacts)"
+        );
+    }
+
+    #[test]
+    fn load_project_inputs_merges_artifact_directories() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let contracts_dir = temp_dir.path().join("artifacts");
+        let tests_dir = temp_dir.path().join("test-artifacts");
+
+        write_artifact(
+            &contracts_dir,
+            "contracts/Counter.sol",
+            "Counter",
+            &minimal_artifact("Counter", "contracts/Counter.sol"),
+        );
+        write_build_info(&contracts_dir, "solc-0_8_24-aa", "contracts", Some("{}"));
+
+        write_artifact(
+            &tests_dir,
+            "test/Counter.t.sol",
+            "CounterTest",
+            &minimal_artifact("CounterTest", "test/Counter.t.sol"),
+        );
+        write_build_info(&tests_dir, "solc-0_8_24-bb", "tests", Some("{}"));
+
+        let inputs = load_project_inputs(
+            &[contracts_dir, tests_dir],
+            // The suite lives in the second directory.
+            &[reference("test/Counter.t.sol", "CounterTest")],
+        )
+        .unwrap();
+
+        let artifact_ids: Vec<String> = inputs
+            .artifacts
+            .iter()
+            .map(|artifact| artifact.id.identifier())
+            .collect();
+        assert_eq!(
+            artifact_ids,
+            [
+                "project/contracts/Counter.sol:Counter",
+                "project/test/Counter.t.sol:CounterTest",
+            ]
+        );
+
+        let test_suite_ids: Vec<String> = inputs
+            .test_suites
+            .iter()
+            .map(ArtifactId::identifier)
+            .collect();
+        assert_eq!(test_suite_ids, ["project/test/Counter.t.sol:CounterTest"]);
+
+        let build_infos: Vec<&[u8]> = inputs
+            .build_infos
+            .iter()
+            .map(|build_info| build_info.build_info.as_slice())
+            .collect();
+        assert_eq!(build_infos, [b"contracts".as_slice(), b"tests".as_slice()]);
+    }
+
+    #[test]
+    fn load_project_inputs_rejects_build_infos_without_output() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let artifacts_dir = temp_dir.path();
+
+        write_build_info(artifacts_dir, "solc-0_8_24-aa", "{}", None);
+
+        assert!(matches!(
+            load_project_inputs(&[artifacts_dir], &[]),
+            Err(ArtifactLoadError::MissingBuildInfoOutput { id, build_info_dir })
+                if id == "solc-0_8_24-aa"
+                    && build_info_dir == default_build_info_dir(artifacts_dir)
+        ));
     }
 }

@@ -3405,7 +3405,6 @@ dependencies = [
  "serde_json",
  "static_assertions",
  "strum 0.28.0",
- "tempfile",
  "tracing",
  "tracing-flame",
  "tracing-subscriber",
