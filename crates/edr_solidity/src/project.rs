@@ -205,10 +205,27 @@ pub fn load_artifacts(artifacts_dir: &Path) -> Result<Vec<LoadedArtifact>, Artif
         .collect()
 }
 
+/// Returns whether `path` is an existing directory. A missing directory is not
+/// an error, as a project that wasn't compiled yet has no artifacts, but a path
+/// that isn't a directory or cannot be accessed is.
+fn directory_exists(path: &Path) -> Result<bool, ArtifactLoadError> {
+    let error = match std::fs::metadata(path) {
+        Ok(metadata) if metadata.is_dir() => return Ok(true),
+        Ok(_) => std::io::Error::from(std::io::ErrorKind::NotADirectory),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => error,
+    };
+
+    Err(ArtifactLoadError::Io {
+        path: path.to_path_buf(),
+        error,
+    })
+}
+
 /// Returns the paths of all artifact files under `artifacts_dir`, sorted for
 /// determinism.
 fn find_artifact_files(artifacts_dir: &Path) -> Result<Vec<PathBuf>, ArtifactLoadError> {
-    if !artifacts_dir.is_dir() {
+    if !directory_exists(artifacts_dir)? {
         return Ok(Vec::new());
     }
 
@@ -416,7 +433,7 @@ pub fn default_build_info_dir(artifacts_dir: &Path) -> PathBuf {
 pub fn find_build_info_files(
     build_info_dir: &Path,
 ) -> Result<Vec<BuildInfoFiles>, ArtifactLoadError> {
-    if !build_info_dir.is_dir() {
+    if !directory_exists(build_info_dir)? {
         return Ok(Vec::new());
     }
 
@@ -902,6 +919,24 @@ mod tests {
         let config = load_build_info_config(&missing_dir, None).unwrap();
 
         assert!(config.identified_contracts.is_empty());
+    }
+
+    #[test]
+    fn rejects_directories_that_are_files() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file = temp_dir.path().join("artifacts");
+        std::fs::write(&file, "").unwrap();
+
+        assert!(matches!(
+            find_artifact_files(&file),
+            Err(ArtifactLoadError::Io { path, error })
+                if path == file && error.kind() == std::io::ErrorKind::NotADirectory
+        ));
+        assert!(matches!(
+            find_build_info_files(&file),
+            Err(ArtifactLoadError::Io { path, error })
+                if path == file && error.kind() == std::io::ErrorKind::NotADirectory
+        ));
     }
 
     #[test]
