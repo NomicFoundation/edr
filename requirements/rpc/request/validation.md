@@ -9,7 +9,13 @@ Checks that ensure that an RPC transaction request meets the minimum EVM-require
 
 ## request-validation.intrinsic-gas
 
-A request MUST fail with an error when the transaction's gas limit is lower than its intrinsic gas or, from Prague, its calldata floor (EIP-7623), under the hardfork the transaction runs under (`hardfork-at-block.resolution`).
+A request MUST fail with an error when the transaction's gas limit is lower than its intrinsic gas under the hardfork the transaction runs under (`hardfork-at-block.resolution`).
+
+- **Applies to:** `eth_call`, `eth_estimateGas`, `debug_traceCall`, `eth_sendTransaction`, `eth_sendRawTransaction`; all chains
+
+## request-validation.calldata-floor
+
+From Prague (EIP-7623), a request MUST fail with an error when the transaction's gas limit is lower than its calldata floor under the hardfork the transaction runs under (`hardfork-at-block.resolution`).
 
 - **Applies to:** `eth_call`, `eth_estimateGas`, `debug_traceCall`, `eth_sendTransaction`, `eth_sendRawTransaction`; all chains
 

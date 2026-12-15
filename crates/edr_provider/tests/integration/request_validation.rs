@@ -66,7 +66,7 @@ mod calldata_floor {
         ))
     }
 
-    /// Requirement: `request-validation.intrinsic-gas`
+    /// Requirement: `request-validation.calldata-floor`
     #[tokio::test(flavor = "multi_thread")]
     async fn rejects_a_gas_limit_below_the_floor_from_prague() -> anyhow::Result<()> {
         let result = send_with_only_the_intrinsic_gas(edr_chain_l1::Hardfork::Prague);
