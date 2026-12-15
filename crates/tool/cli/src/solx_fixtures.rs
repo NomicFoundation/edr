@@ -172,15 +172,14 @@ fn generate_fixture(
     let errors: Vec<&serde_json::Value> = parsed
         .get("errors")
         .and_then(serde_json::Value::as_array)
-        .map(|errors| {
+        .map_or_default(|errors| {
             errors
                 .iter()
                 .filter(|error| {
                     error.get("severity").and_then(serde_json::Value::as_str) == Some("error")
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     if !errors.is_empty() {
         let messages: Vec<String> = errors
             .iter()

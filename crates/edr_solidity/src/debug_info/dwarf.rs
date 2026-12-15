@@ -383,7 +383,7 @@ impl ParsedDwarf {
             if compressed {
                 return Err(DwarfError::CompressedSection(id.name()));
             }
-            let data: Vec<u8> = section.data().ok().map(<[u8]>::to_vec).unwrap_or_default();
+            let data: Vec<u8> = section.data().ok().map_or_default(<[u8]>::to_vec);
             Ok(EndianRcSlice::new(Rc::from(data), endian))
         };
         let dwarf = gimli::Dwarf::load(load_section)?;

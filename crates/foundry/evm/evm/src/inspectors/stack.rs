@@ -585,19 +585,16 @@ impl<
             .map(|mut arena| {
                 mark_precompile_calls(&mut arena, &precompile_addresses);
 
-                let ignored = cheatcodes
-                    .as_mut()
-                    .map(|cheatcodes| {
-                        let mut ignored = std::mem::take(&mut cheatcodes.ignored_traces.ignored);
+                let ignored = cheatcodes.as_mut().map_or_default(|cheatcodes| {
+                    let mut ignored = std::mem::take(&mut cheatcodes.ignored_traces.ignored);
 
-                        // If the last pause call was not resumed, ignore the rest of the trace
-                        if let Some(last_pause_call) = cheatcodes.ignored_traces.last_pause_call {
-                            ignored.insert(last_pause_call, (arena.nodes().len(), 0));
-                        }
+                    // If the last pause call was not resumed, ignore the rest of the trace
+                    if let Some(last_pause_call) = cheatcodes.ignored_traces.last_pause_call {
+                        ignored.insert(last_pause_call, (arena.nodes().len(), 0));
+                    }
 
-                        ignored
-                    })
-                    .unwrap_or_default();
+                    ignored
+                });
 
                 SparsedTraceArena { arena, ignored }
             });
@@ -609,11 +606,10 @@ impl<
         }
 
         Ok(InspectorData {
-            logs: log_collector.map(|logs| logs.logs).unwrap_or_default(),
+            logs: log_collector.map_or_default(|logs| logs.logs),
             labels: cheatcodes
                 .as_ref()
-                .map(|cheatcodes| cheatcodes.labels.clone())
-                .unwrap_or_default(),
+                .map_or_default(|cheatcodes| cheatcodes.labels.clone()),
             call_trace_arena,
             line_coverage: line_coverage.map(foundry_evm_coverage::LineCoverageCollector::finish),
             edge_coverage: edge_coverage.map(EdgeCovInspector::into_hitcount),

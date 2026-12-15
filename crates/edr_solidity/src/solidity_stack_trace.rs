@@ -302,13 +302,11 @@ pub fn get_stack_trace<
 
     let mut address_to_creation_code: HashMap<Address, &Bytes> = deployed_code
         .creation
-        .map(|map| map.iter().map(|(k, v)| (*k, v)).collect())
-        .unwrap_or_default();
+        .map_or_default(|map| map.iter().map(|(k, v)| (*k, v)).collect());
 
     let mut address_to_runtime_code: HashMap<Address, &Bytes> = deployed_code
         .runtime
-        .map(|map| map.iter().map(|(k, v)| (*k, v)).collect())
-        .unwrap_or_default();
+        .map_or_default(|map| map.iter().map(|(k, v)| (*k, v)).collect());
 
     for trace in code_sources
         .into_iter()

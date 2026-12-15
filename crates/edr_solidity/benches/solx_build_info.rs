@@ -7,11 +7,6 @@
 //! Needs valgrind and a `gungraun-runner` matching the `gungraun`
 //! dev-dependency: `cargo install gungraun-runner --version 0.19.4 --locked`.
 
-#![expect(
-    clippy::exit,
-    reason = "gungraun's `main!` exits with the runner's status"
-)]
-
 mod common;
 
 use std::hint::black_box;

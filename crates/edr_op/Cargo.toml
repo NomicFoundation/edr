@@ -36,7 +36,6 @@ edr_solidity.workspace = true
 edr_solidity_tests.workspace = true
 edr_state_api.workspace = true
 edr_state_persistent_trie.workspace = true
-edr_test_block_replay.workspace = true
 edr_transaction.workspace = true
 edr_utils.workspace = true
 log = { version = "0.4.17", default-features = false }
@@ -56,6 +55,7 @@ edr_block_api.workspace = true
 edr_defaults.workspace = true
 edr_provider = { workspace = true, features = ["test-utils"] }
 edr_rpc_eth.workspace = true
+edr_test_block_replay.workspace = true
 edr_test_receipt.workspace = true
 edr_test_utils.workspace = true
 parking_lot.workspace = true

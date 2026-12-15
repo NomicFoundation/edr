@@ -225,7 +225,6 @@ foundry-evm-fuzz = { path = "crates/foundry/evm/fuzz" }
 foundry-evm-traces = { path = "crates/foundry/evm/traces" }
 
 # solc & compilation utilities
-foundry-block-explorers = { version = "0.18.0", default-features = false }
 foundry-compilers = { version = "0.18.0", default-features = false, features = [
     "svm-solc",
     "rustls",
@@ -288,19 +287,14 @@ revm-inspectors = { version = "0.44.1", features = ["serde"] }
 # Cargo.lock; see https://github.com/foundry-rs/foundry/releases/tag/v1.8.5.
 foundry-fork-db = { git = "https://github.com/foundry-rs/foundry-core", rev = "39c03a49ade2f74a6e97e2af308283a42d78d302" }
 
-## ethers
-ethers-contract-abigen = { version = "2.0.14", default-features = false }
-
 ## alloy
 alloy-consensus = { version = "2.0.5", default-features = false }
-alloy-contract = { version = "2.0.5", default-features = false }
 alloy-eips = { version = "2.0.5", default-features = false }
 alloy-ens = { version = "2.0.5", default-features = false }
 alloy-genesis = { version = "2.0.5", default-features = false }
 alloy-hardforks = { version = "0.4.7", default-features = false }
 alloy-json-rpc = { version = "2.0.5", default-features = false }
 alloy-network = { version = "2.0.5", default-features = false }
-alloy-node-bindings = { version = "2.0.5", default-features = false }
 alloy-provider = { version = "2.0.5", default-features = false }
 alloy-pubsub = { version = "2.0.5", default-features = false }
 alloy-rpc-client = { version = "2.0.5", default-features = false }
@@ -309,11 +303,7 @@ alloy-rpc-types-engine = { version = "2.0.5", default-features = false }
 alloy-rpc-types-trace = { version = "2.0.5", default-features = false }
 alloy-serde = { version = "2.0.5", default-features = false }
 alloy-signer = { version = "2.0.5", default-features = false }
-alloy-signer-aws = { version = "2.0.5", default-features = false }
-alloy-signer-gcp = { version = "2.0.5", default-features = false }
-alloy-signer-ledger = { version = "2.0.5", default-features = false }
 alloy-signer-local = { version = "2.0.5", default-features = false }
-alloy-signer-trezor = { version = "2.0.5", default-features = false }
 alloy-transport = { version = "2.0.5", default-features = false }
 alloy-transport-http = { version = "2.0.5", default-features = false }
 alloy-transport-ipc = { version = "2.0.5", default-features = false }
@@ -330,10 +320,7 @@ alloy-primitives = { version = "1.5.2", default-features = false, features = [
     "map-indexmap",
     "rand",
 ] }
-alloy-sol-macro-expander = "1.5.2"
-alloy-sol-macro-input = "1.5.2"
 alloy-sol-types = "1.5.2"
-syn-solidity = "=1.7.3"
 
 alloy-chains = "0.2.6"
 alloy-rlp = { version = "0.3.12", features = ["derive"] }
@@ -341,7 +328,6 @@ alloy-trie = "0.9.3"
 
 ## misc
 anyhow = { version = "1.0.100", default-features = false }
-arrayvec = "0.7"
 auto_impl = { version = "1.2", default-features = false }
 dunce = "1"
 dyn-clone = { version = "1.0.13", default-features = false }
@@ -352,11 +338,9 @@ chrono = { version = "0.4", default-features = false, features = [
 ] }
 clap = { version = "4.0.0", features = ["derive"] }
 ciborium = "0.2"
-color-eyre = "0.6"
 crossbeam-channel = "0.5"
 derive_more = { version = "2", default-features = false }
 derive-where = { version = "1.6.0", default-features = false }
-evm-disassembler = "0.6"
 eyre = "0.6"
 flate2 = "1.1"
 globset = { version = "0.4", default-features = false }
@@ -386,7 +370,6 @@ sha3 = { version = "0.10.8", default-features = false }
 similar-asserts = "2.0"
 slang_solidity_v2 = { git = "https://github.com/NomicFoundation/slang.git", rev = "7535859e753cb8689970c0a225a0db56d8de8569" }
 rand = "0.9"
-rustc-hash = "2.0"
 serde = { version = "1.0", features = ["derive", "std"] }
 # Arbitrary precision is needed by the `parseJson` cheatcode, preserve order by
 # `edr_solidity`, and raw value by `edr_provider::ResponseWithCallTraces`.
@@ -403,9 +386,7 @@ toml = "1.0"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 url = "2"
-vergen = { version = "10", default-features = false }
 indexmap = "2.2"
-num-format = "0.4.4"
 yansi = { version = "1.0", features = ["detect-tty", "detect-env"] }
 tempfile = "3.25"
 tokio = "1"
@@ -416,10 +397,8 @@ uuid = { version = "1.19", default-features = false, features = [
 ] }
 walkdir = "2"
 
-hyper = "1.0"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 tower = "0.5"
-tower-http = "0.7"
 axum = "0.8"
 
 [workspace.lints.rust]
@@ -430,7 +409,7 @@ rust_2018_idioms = "warn"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 await_holding_lock = "warn"
-bool-to-int-with-if = "warn"
+bool_to_int_with_if = "warn"
 cast_lossless = "warn"
 char_lit_as_u8 = "warn"
 checked_conversions = "warn"
@@ -455,7 +434,7 @@ inconsistent_struct_constructor = "warn"
 indexing_slicing = "warn"
 inefficient_to_string = "warn"
 invalid_upcast_comparisons = "warn"
-items-after-statements = "warn"
+items_after_statements = "warn"
 large_digit_groups = "warn"
 large_futures = "warn"
 large_stack_arrays = "warn"
@@ -464,7 +443,7 @@ let_unit_value = "warn"
 linkedlist = "warn"
 lossy_float_literal = "warn"
 macro_use_imports = "warn"
-manual-assert = "warn"
+manual_assert = "warn"
 manual_ok_or = "warn"
 map_err_ignore = "warn"
 map_flatten = "warn"
@@ -500,7 +479,7 @@ unnested_or_patterns = "warn"
 unused_self = "warn"
 useless_transmute = "warn"
 verbose_file_reads = "warn"
-wildcard-imports = "warn"
+wildcard_imports = "warn"
 zero_sized_map_values = "warn"
 
 [patch.crates-io]

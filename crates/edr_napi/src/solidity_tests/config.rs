@@ -358,15 +358,13 @@ impl SolidityTestRunnerConfigArgs<'_> {
             // TODO https://github.com/NomicFoundation/edr/issues/657
             // If gas reporting or coverage is supported, take that into account here.
             execution_context: ExecutionContextConfig::Test,
-            rpc_endpoints: rpc_endpoints
-                .map(|endpoints| {
-                    RpcEndpoints::new(
-                        endpoints
-                            .into_iter()
-                            .map(|(chain, url)| (chain, RpcEndpointUrl::new(url))),
-                    )
-                })
-                .unwrap_or_default(),
+            rpc_endpoints: rpc_endpoints.map_or_default(|endpoints| {
+                RpcEndpoints::new(
+                    endpoints
+                        .into_iter()
+                        .map(|(chain, url)| (chain, RpcEndpointUrl::new(url))),
+                )
+            }),
             rpc_cache_path: rpc_cache_path.map(PathBuf::from),
             rpc_storage_caching: rpc_storage_caching
                 .map(TryFrom::try_from)

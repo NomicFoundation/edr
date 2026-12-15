@@ -198,8 +198,7 @@ fn convert_node(
             },
             stack: step
                 .stack
-                .map(|s| s.iter().map(u256_to_bigint).collect())
-                .unwrap_or_default(),
+                .map_or_default(|s| s.iter().map(u256_to_bigint).collect()),
             memory: step.memory.map(Uint8Array::with_data_copied),
         }));
 
