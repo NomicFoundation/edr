@@ -59,8 +59,8 @@ impl ExceptionalHalt {
     /// Converts a halt that the EVM can report for a transaction.
     ///
     /// Returns `None` for the halts that only an inspector observes in nested
-    /// calls. Hardhat 2's previous collector in `edr_tracing` reported those as
-    /// reverts, and its consumers expect that.
+    /// calls. Hardhat 2's previous trace collector reported those as reverts,
+    /// and its consumers expect that.
     pub fn from_halt(halt: EvmHaltReason) -> Option<Self> {
         let halt = match halt {
             EvmHaltReason::OutOfGas(..) => ExceptionalHalt::OutOfGas,

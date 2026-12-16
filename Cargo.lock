@@ -4150,21 +4150,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "edr_tracing"
-version = "0.3.8"
-dependencies = [
- "derive-where",
- "edr_block_builder_api",
- "edr_blockchain_api",
- "edr_chain_spec",
- "edr_chain_spec_evm",
- "edr_database_components",
- "edr_primitives",
- "edr_state_api",
- "revm-inspector",
-]
-
-[[package]]
 name = "edr_transaction"
 version = "0.3.8"
 dependencies = [
