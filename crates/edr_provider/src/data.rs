@@ -2060,7 +2060,6 @@ where
         })?
     }
 
-    // Matches Hardhat implementation
     pub fn fee_history(
         &mut self,
         block_count: u64,
@@ -2105,19 +2104,13 @@ where
             Some(Vec::default())
         };
 
-        let range_includes_remote_blocks = self
-            .fork_metadata
-            .as_ref()
-            .is_some_and(|metadata| oldest_block_number <= metadata.fork_block_number);
+        // `None` if the range doesn't include remote blocks.
+        let last_remote_block = self.fork_metadata.as_ref().and_then(|metadata| {
+            (oldest_block_number <= metadata.fork_block_number)
+                .then(|| cmp::min(metadata.fork_block_number, newest_block_number))
+        });
 
-        if range_includes_remote_blocks {
-            let last_remote_block = cmp::min(
-                self.fork_metadata
-                    .as_ref()
-                    .expect("we checked that there is a fork")
-                    .fork_block_number,
-                newest_block_number,
-            );
+        if let Some(last_remote_block) = last_remote_block {
             let remote_block_count = last_remote_block - oldest_block_number + 1;
 
             let rpc_client = self
@@ -2153,17 +2146,8 @@ where
             }
         }
 
-        let first_local_block = if range_includes_remote_blocks {
-            cmp::min(
-                self.fork_metadata
-                    .as_ref()
-                    .expect("we checked that there is a fork")
-                    .fork_block_number,
-                newest_block_number,
-            ) + 1
-        } else {
-            oldest_block_number
-        };
+        let first_local_block =
+            last_remote_block.map_or(oldest_block_number, |block_number| block_number + 1);
 
         for block_number in first_local_block..=last_block_number {
             if block_number < pending_block_number {
