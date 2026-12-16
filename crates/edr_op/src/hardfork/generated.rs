@@ -34,8 +34,6 @@ pub mod giwa;
 pub mod hashkeychain;
 /// Chain configuration module for `ink`
 pub mod ink;
-/// Chain configuration module for `lyra`
-pub mod lyra;
 /// Chain configuration module for `metal`
 pub mod metal;
 /// Chain configuration module for `mode`
@@ -98,7 +96,6 @@ pub(super) fn chain_configs() -> HashMap<u64, ChainConfig<Hardfork>> {
         ),
         (ink::MAINNET_CHAIN_ID, ink::mainnet_config()),
         (ink::SEPOLIA_CHAIN_ID, ink::sepolia_config()),
-        (lyra::MAINNET_CHAIN_ID, lyra::mainnet_config()),
         (metal::MAINNET_CHAIN_ID, metal::mainnet_config()),
         (metal::SEPOLIA_CHAIN_ID, metal::sepolia_config()),
         (mode::MAINNET_CHAIN_ID, mode::mainnet_config()),
