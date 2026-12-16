@@ -16,6 +16,8 @@ use edr_test_utils::env::json_rpc_url_provider;
 use parking_lot::RwLock;
 use tokio::runtime;
 
+// An arbitrary Ethereum mainnet block. It and the blocks before it that the
+// tests request are after the London hardfork, so they have a base fee.
 const FORK_BLOCK_NUMBER: u64 = 22_559_592;
 
 fn new_forked_provider() -> anyhow::Result<Provider<L1ChainSpec>> {
@@ -51,13 +53,19 @@ fn fee_history(
     Ok(serde_json::from_str(response.result.get())?)
 }
 
-fn base_fee_of_block(provider: &Provider<L1ChainSpec>, block_number: u64) -> anyhow::Result<u128> {
+fn block_by_number(
+    provider: &Provider<L1ChainSpec>,
+    block_number: u64,
+) -> anyhow::Result<L1RpcBlock<B256>> {
     let response = provider.handle_request(ProviderRequest::with_single(
         MethodInvocation::GetBlockByNumber(PreEip1898BlockSpec::Number(block_number), false),
     ))?;
-    let block: L1RpcBlock<B256> = serde_json::from_str(response.result.get())?;
 
-    block
+    Ok(serde_json::from_str(response.result.get())?)
+}
+
+fn base_fee_of_block(provider: &Provider<L1ChainSpec>, block_number: u64) -> anyhow::Result<u128> {
+    block_by_number(provider, block_number)?
         .base_fee_per_gas
         .ok_or_else(|| anyhow::anyhow!("block {block_number} should have a base fee"))
 }
@@ -72,6 +80,28 @@ async fn fee_history_of_fork_block() -> anyhow::Result<()> {
     assert_eq!(result.oldest_block, FORK_BLOCK_NUMBER);
     assert_eq!(result.gas_used_ratio.len(), 1);
     assert_eq!(result.base_fee_per_gas.len(), 2);
+    assert_eq!(
+        result.base_fee_per_gas[0],
+        base_fee_of_block(&provider, FORK_BLOCK_NUMBER)?
+    );
+
+    let fork_block = block_by_number(&provider, FORK_BLOCK_NUMBER)?;
+    let expected_gas_used_ratio = fork_block.gas_used as f64 / fork_block.gas_limit as f64;
+    assert!((result.gas_used_ratio[0] - expected_gas_used_ratio).abs() < 1e-9);
+
+    Ok(())
+}
+
+/// Requirement: `eth_feeHistory.forked-range-covers-requested-blocks`
+#[tokio::test(flavor = "multi_thread")]
+async fn fee_history_of_fork_block_and_pending_block() -> anyhow::Result<()> {
+    let provider = new_forked_provider()?;
+
+    let result = fee_history(&provider, 2, BlockSpec::pending())?;
+
+    assert_eq!(result.oldest_block, FORK_BLOCK_NUMBER);
+    assert_eq!(result.gas_used_ratio.len(), 2);
+    assert_eq!(result.base_fee_per_gas.len(), 3);
     assert_eq!(
         result.base_fee_per_gas[0],
         base_fee_of_block(&provider, FORK_BLOCK_NUMBER)?

@@ -11,5 +11,5 @@ Returns the base fees, gas used ratios and, optionally, reward percentiles of a 
 
 On a fork, when the requested range includes the fork block or earlier blocks, the result MUST cover exactly the requested blocks: `oldestBlock` is the first block of the range, `gasUsedRatio` has one entry per block, and `baseFeePerGas` has one entry per block plus one for the block after `newestBlock`, all in block order.
 
-- **Applies to:** forked L1 chains, with `newestBlock` set to `latest` or to a block number
+- **Applies to:** forked L1 chains, with `newestBlock` set to `latest`, `pending` or a block number
 - **Rationale:** values taken from the remote's chain tip, or shifted by one block, are attributed to the wrong blocks
