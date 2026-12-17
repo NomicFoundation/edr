@@ -3,22 +3,18 @@ use std::{cmp::Ordering, fmt::Debug, marker::PhantomData, sync::Arc};
 use edr_block_api::Block;
 use edr_block_builder_api::{
     BlockBuilder, BlockBuilderCreationError, BlockFinalizeError, BlockInputs,
-    BlockTransactionError, Blockchain, ExecutionResult, PrecompileFn, WrapDatabaseRef,
+    BlockTransactionError, Blockchain, ExecutionResult, PrecompileFn,
 };
 pub use edr_block_builder_api::{BuiltBlockAndState, BuiltBlockAndStateWithMetadata};
-use edr_block_header::{
-    calculate_next_base_fee_per_blob_gas, BlockConfig, HeaderOverrides, PartialHeader,
-};
+use edr_block_header::{calculate_next_base_fee_per_blob_gas, BlockConfig, HeaderOverrides};
 use edr_chain_spec::{
     ChainSpec, EvmTransactionValidationError, ExecutableTransaction, HaltReasonTrait,
     ProtocolHardforkChainSpec, TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
-use edr_chain_spec_evm::{
-    config::EvmConfig, ContextForChainSpec, DatabaseComponentError, Inspector, TransactionError,
-};
-use edr_database_components::DatabaseComponents;
+use edr_chain_spec_evm::{config::EvmConfig, DatabaseComponentError, TransactionError};
 use edr_mem_pool::{MemPool, OrderedTransaction};
+use edr_observability::{EvmObservedData, EvmObserverCollectionError, EvmObserverConfig};
 use edr_primitives::{Address, HashMap, HashSet, B256};
 use edr_signer::SignatureError;
 use edr_state_api::{DynState, StateError};
@@ -37,11 +33,11 @@ pub enum MineOrdering {
 pub type MineBlockErrorForChainSpec<
     BlockchainErrorT,
     ChainSpecT,
-    CollectInspectorDataErrorT,
+    ObservedDataCollectionErrorT,
     StateErrorT,
 > = MineBlockError<
     BlockchainErrorT,
-    CollectInspectorDataErrorT,
+    ObservedDataCollectionErrorT,
     <ChainSpecT as ProtocolHardforkChainSpec>::ProtocolHardfork,
     StateErrorT,
     <<ChainSpecT as ChainSpec>::SignedTransaction as TransactionValidation>::ValidationError,
@@ -51,7 +47,7 @@ pub type MineBlockErrorForChainSpec<
 #[derive(Debug, thiserror::Error)]
 pub enum MineBlockError<
     BlockchainErrorT,
-    CollectInspectorDataErrorT,
+    ObservedDataCollectionErrorT,
     HardforkT,
     StateErrorT,
     TransactionValidationErrorT,
@@ -80,57 +76,49 @@ pub enum MineBlockError<
     /// A blockchain error
     #[error(transparent)]
     Blockchain(BlockchainErrorT),
-    /// An error that occurred while collecting inspector data.
-    #[error(transparent)]
-    CollectInspectorDataError(CollectInspectorDataErrorT),
     /// The block is expected to have a prevrandao, as the executor's config is
     /// on a post-merge hardfork.
     #[error("Post-merge transaction is missing prevrandao")]
     MissingPrevrandao,
+    /// An error that occurred while collecting the observed data.
+    #[error(transparent)]
+    ObservedDataCollection(ObservedDataCollectionErrorT),
 }
 
 /// Helper type for a chain-specific [`MineBlockResultWithMetadata`].
-pub type MineBlockResultWithMetadataForChainSpec<ChainSpecT, InspectorDataT = ()> =
-    MineBlockResultWithMetadata<
-        Arc<<ChainSpecT as BlockChainSpec>::Block>,
-        <ChainSpecT as ChainSpec>::HaltReason,
-        <ChainSpecT as ChainSpec>::SignedTransaction,
-        InspectorDataT,
-    >;
+pub type MineBlockResultWithMetadataForChainSpec<ChainSpecT> = MineBlockResultWithMetadata<
+    Arc<<ChainSpecT as BlockChainSpec>::Block>,
+    <ChainSpecT as ChainSpec>::HaltReason,
+    <ChainSpecT as ChainSpec>::SignedTransaction,
+>;
 
 #[derive(Debug)]
-pub struct MineBlockResultWithMetadata<
-    BlockT,
-    HaltReasonT: HaltReasonTrait,
-    SignedTransactionT,
-    InspectorDataT = (),
-> {
+pub struct MineBlockResultWithMetadata<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT> {
     /// Mined block
     pub block: BlockT,
     /// The set of precompile addresses that were available during execution.
     pub precompile_addresses: HashSet<Address>,
-    /// Data collected from inspectors during mining, indexed by transaction
-    /// number in the block.
-    pub transaction_inspector_data: Vec<InspectorDataT>,
+    /// What was observed for each transaction, in block order.
+    pub transactions_observed_data: Vec<EvmObservedData>,
     /// Transaction results
     pub transaction_results: Vec<ExecutionResult<HaltReasonT>>,
     phantom: PhantomData<SignedTransactionT>,
 }
 
-impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT, InspectorDataT>
-    MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT, InspectorDataT>
+impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
+    MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT>
 {
     /// Constructs a new instance.
     pub fn new(
         block: BlockT,
         precompile_addresses: HashSet<Address>,
-        transaction_inspector_data: Vec<InspectorDataT>,
+        transactions_observed_data: Vec<EvmObservedData>,
         transaction_results: Vec<ExecutionResult<HaltReasonT>>,
     ) -> Self {
         Self {
             block,
             precompile_addresses,
-            transaction_inspector_data,
+            transactions_observed_data,
             transaction_results,
             phantom: PhantomData,
         }
@@ -140,9 +128,8 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT, InspectorDataT>
 impl<
         BlockT: Block<SignedTransactionT>,
         HaltReasonT: HaltReasonTrait,
-        InspectorDataT,
         SignedTransactionT: ExecutableTransaction,
-    > MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT, InspectorDataT>
+    > MineBlockResultWithMetadata<BlockT, HaltReasonT, SignedTransactionT>
 {
     /// Whether the block contains a transaction with the given hash.
     pub fn has_transaction(&self, transaction_hash: &B256) -> bool {
@@ -154,32 +141,36 @@ impl<
 }
 
 #[derive(Debug)]
-pub struct MineBlockResultAndStateWithMetadata<
-    BlockT,
-    HaltReasonT: HaltReasonTrait,
-    InspectorDataT = (),
-> {
+pub struct MineBlockResultAndStateWithMetadata<BlockT, HaltReasonT: HaltReasonTrait> {
     /// Mined block and state
     pub block_and_state: BuiltBlockAndState<BlockT, HaltReasonT>,
     /// The set of precompile addresses that were available during execution.
     pub precompile_addresses: HashSet<Address>,
-    /// Data collected from inspectors during mining, indexed by transaction
-    /// number in the block.
-    pub transaction_inspector_data: Vec<InspectorDataT>,
+    /// What was observed for each transaction, in block order.
+    pub transactions_observed_data: Vec<EvmObservedData>,
 }
 
-impl<BlockT, HaltReasonT: HaltReasonTrait, InspectorDataT>
-    MineBlockResultAndStateWithMetadata<BlockT, HaltReasonT, InspectorDataT>
+impl<BlockT, HaltReasonT: HaltReasonTrait>
+    MineBlockResultAndStateWithMetadata<BlockT, HaltReasonT>
 {
-    /// Constructs a new instance.
-    pub fn new(
+    /// Constructs a new instance from a block built with an observer.
+    fn from_observed_block(
         block_and_state: BuiltBlockAndStateWithMetadata<BlockT, HaltReasonT>,
-        transaction_inspector_data: Vec<InspectorDataT>,
     ) -> Self {
+        let transactions_observed_data = block_and_state
+            .transactions_observed_data
+            .expect("the block builder was created with an observer");
+
+        debug_assert_eq!(
+            transactions_observed_data.len(),
+            block_and_state.block_and_state.transaction_results.len(),
+            "one observed data entry per transaction in the block"
+        );
+
         Self {
             block_and_state: block_and_state.block_and_state,
             precompile_addresses: block_and_state.precompile_addresses,
-            transaction_inspector_data,
+            transactions_observed_data,
         }
     }
 }
@@ -189,7 +180,7 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, InspectorDataT>
 // `DebugContext` cannot be simplified further
 #[allow(clippy::type_complexity)]
 #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
-pub fn mine_block<ChainSpecT, BlockchainErrorT, InspectorT>(
+pub fn mine_block<ChainSpecT, BlockchainErrorT>(
     blockchain: &dyn Blockchain<
         ChainSpecT::Receipt,
         ChainSpecT::Block,
@@ -205,15 +196,16 @@ pub fn mine_block<ChainSpecT, BlockchainErrorT, InspectorT>(
     overrides: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     min_gas_price: u128,
     mine_ordering: MineOrdering,
-    mut inspector: Option<&mut InspectorT>,
+    observer_config: &EvmObserverConfig,
     custom_precompiles: &HashMap<Address, PrecompileFn>,
 ) -> Result<
-    MineBlockResultAndStateWithMetadata<
-        ChainSpecT::LocalBlock,
-        ChainSpecT::HaltReason,
-        InspectorT::Output,
+    MineBlockResultAndStateWithMetadata<ChainSpecT::LocalBlock, ChainSpecT::HaltReason>,
+    MineBlockErrorForChainSpec<
+        BlockchainErrorT,
+        ChainSpecT,
+        EvmObserverCollectionError,
+        StateError,
     >,
-    MineBlockErrorForChainSpec<BlockchainErrorT, ChainSpecT, InspectorT::Error, StateError>,
 >
 where
     BlockchainErrorT: 'static + std::error::Error + Send + Sync,
@@ -223,26 +215,6 @@ where
                                + Debug
                                + TransactionValidation<ValidationError: PartialEq>,
     >,
-    InspectorT: FlushInspectorData
-        + for<'inspector> Inspector<
-            ContextForChainSpec<
-                ChainSpecT,
-                ChainSpecT::BlockEnv<'inspector, PartialHeader>,
-                WrapDatabaseRef<
-                    DatabaseComponents<
-                        &'inspector dyn Blockchain<
-                            ChainSpecT::Receipt,
-                            ChainSpecT::Block,
-                            BlockchainErrorT,
-                            ChainSpecT::ProtocolHardfork,
-                            ChainSpecT::LocalBlock,
-                            ChainSpecT::SignedTransaction,
-                        >,
-                        &'inspector dyn DynState,
-                    >,
-                >,
-            >,
-        >,
 {
     let block_inputs = BlockInputs::empty(blockchain.hardfork());
     let mut block_builder = ChainSpecT::BlockBuilder::new_block_builder(
@@ -253,6 +225,7 @@ where
         block_inputs,
         overrides,
         custom_precompiles,
+        Some(observer_config.clone()),
     )?;
 
     let mut pending_transactions = {
@@ -274,7 +247,6 @@ where
         mem_pool.iter(comparator)
     };
 
-    let mut transaction_inspector_data = Vec::new();
     while let Some(transaction) = pending_transactions.next() {
         if *transaction.gas_price() < min_gas_price {
             pending_transactions.remove_caller(transaction.caller());
@@ -284,23 +256,7 @@ where
         let caller = *transaction.caller();
 
         {
-            let result = if let Some(inspector) = inspector.as_mut() {
-                let result = block_builder.add_transaction_with_inspector(transaction, inspector);
-
-                if result.is_ok() {
-                    let inspector_data = inspector
-                        .flush_inspector_data(block_builder.precompile_addresses())
-                        .map_err(MineBlockError::CollectInspectorDataError)?;
-
-                    transaction_inspector_data.push(inspector_data);
-                }
-
-                result
-            } else {
-                block_builder.add_transaction(transaction)
-            };
-
-            if let Err(error) = result {
+            if let Err(error) = block_builder.add_transaction(transaction) {
                 match error {
                     BlockTransactionError::ExceedsBlockGasLimit => {
                         pending_transactions.remove_caller(&caller);
@@ -312,6 +268,9 @@ where
                     {
                         pending_transactions.remove_caller(&caller);
                     }
+                    BlockTransactionError::ObservedDataCollection(error) => {
+                        return Err(MineBlockError::ObservedDataCollection(error));
+                    }
                     remainder => return Err(MineBlockError::BlockTransaction(remainder)),
                 }
             }
@@ -322,9 +281,8 @@ where
         .finalize_block()
         .map_err(MineBlockError::BlockFinalize)?;
 
-    Ok(MineBlockResultAndStateWithMetadata::new(
+    Ok(MineBlockResultAndStateWithMetadata::from_observed_block(
         block_and_state,
-        transaction_inspector_data,
     ))
 }
 
@@ -431,22 +389,6 @@ pub enum MineTransactionError<BlockchainErrorT, HardforkT, TransactionValidation
     State(StateError),
 }
 
-/// A trait for flushing and returning data that was observed during execution
-/// from inspectors, in preparation for the next transaction.
-pub trait FlushInspectorData {
-    /// The type of error that can occur while flushing data.
-    type Error;
-
-    /// The type of data collected from the inspector.
-    type Output;
-
-    /// Flushes collected data from the instance and returns it.
-    fn flush_inspector_data(
-        &mut self,
-        precompile_addresses: &HashSet<Address>,
-    ) -> Result<Self::Output, Self::Error>;
-}
-
 /// Mines a block with a single transaction.
 ///
 /// If the transaction is invalid, returns an error.
@@ -455,10 +397,8 @@ pub trait FlushInspectorData {
 #[allow(clippy::type_complexity)]
 #[cfg_attr(feature = "tracing", tracing::instrument(skip_all))]
 pub fn mine_block_with_single_transaction<
-    'builder,
     ChainSpecT: BlockChainSpec,
     BlockchainErrorT: 'static + std::error::Error + Send + Sync,
-    InspectorT,
 >(
     blockchain: &dyn Blockchain<
         ChainSpecT::Receipt,
@@ -474,33 +414,12 @@ pub fn mine_block_with_single_transaction<
     evm_config: &EvmConfig,
     overrides: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     min_gas_price: u128,
-    inspector: Option<&mut InspectorT>,
+    observer_config: &EvmObserverConfig,
     custom_precompiles: &HashMap<Address, PrecompileFn>,
 ) -> Result<
-    BuiltBlockAndStateWithMetadata<ChainSpecT::LocalBlock, ChainSpecT::HaltReason>,
+    MineBlockResultAndStateWithMetadata<ChainSpecT::LocalBlock, ChainSpecT::HaltReason>,
     MineTransactionErrorForChainSpec<ChainSpecT, BlockchainErrorT>,
->
-where
-    InspectorT: for<'inspector> Inspector<
-        ContextForChainSpec<
-            ChainSpecT,
-            ChainSpecT::BlockEnv<'inspector, PartialHeader>,
-            WrapDatabaseRef<
-                DatabaseComponents<
-                    &'inspector dyn Blockchain<
-                        ChainSpecT::Receipt,
-                        ChainSpecT::Block,
-                        BlockchainErrorT,
-                        ChainSpecT::ProtocolHardfork,
-                        ChainSpecT::LocalBlock,
-                        ChainSpecT::SignedTransaction,
-                    >,
-                    &'inspector dyn DynState,
-                >,
-            >,
-        >,
-    >,
-{
+> {
     let max_priority_fee_per_gas = transaction
         .max_priority_fee_per_gas()
         .unwrap_or_else(|| transaction.gas_price());
@@ -581,17 +500,18 @@ where
         BlockInputs::empty(hardfork),
         overrides,
         custom_precompiles,
+        Some(observer_config.clone()),
     )?;
 
-    if let Some(inspector) = inspector {
-        block_builder.add_transaction_with_inspector(transaction, inspector)?;
-    } else {
-        block_builder.add_transaction(transaction)?;
-    }
+    block_builder.add_transaction(transaction)?;
 
-    block_builder
+    let block_and_state = block_builder
         .finalize_block()
-        .map_err(MineTransactionError::Finalize)
+        .map_err(MineTransactionError::Finalize)?;
+
+    Ok(MineBlockResultAndStateWithMetadata::from_observed_block(
+        block_and_state,
+    ))
 }
 
 fn effective_miner_fee(transaction: &impl ExecutableTransaction, base_fee: Option<u128>) -> u128 {

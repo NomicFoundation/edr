@@ -16,7 +16,7 @@ use edr_chain_spec_evm::{
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_eip7892::ScheduledBlobParams;
 use edr_eth::reward_percentile::RewardPercentile;
-use edr_evm::ExecutionResultWithMetadata;
+use edr_observability::ObservedExecution;
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, HashMap, U256};
 use edr_receipt::ReceiptTrait as _;
@@ -30,9 +30,7 @@ use crate::{
     config::GasEstimationMode,
     data::call,
     error::{EstimateGasFailure, ProviderErrorForChainSpec, TransactionFailure},
-    observability::{
-        observe_execution, EvmObservedData, EvmObserver, EvmObserverConfig, ObservedExecution,
-    },
+    observability::{EvmObservedData, EvmObserverConfig},
     time::TimeSinceEpoch,
     ProviderError, ProviderSpec, TransactionFailureReason,
 };
@@ -134,21 +132,18 @@ impl<'a, ChainSpecT: ChainSpec + ProtocolHardforkChainSpec + BlockEnvChainSpec>
 fn run_with_gas_limit<ChainSpecT: ProviderChainSpec<SignedTransaction: TransactionMut>>(
     context: &GasCallContext<'_, ChainSpecT>,
     gas_limit: u64,
-    observer: &mut EvmObserver,
-) -> Result<
-    ExecutionResultWithMetadata<ChainSpecT::HaltReason>,
-    ProviderErrorForChainSpec<ChainSpecT>,
-> {
+    observer_config: &EvmObserverConfig,
+) -> Result<ObservedExecution<ChainSpecT::HaltReason>, ProviderErrorForChainSpec<ChainSpecT>> {
     let mut transaction = context.transaction.clone();
     transaction.set_gas_limit(gas_limit);
-    call::run_call::<ChainSpecT, _, _, _>(
+    call::run_call::<ChainSpecT, _, _>(
         context.blockchain,
         context.new_block_env(),
         context.state,
         context.cfg_env.clone(),
         transaction,
         context.custom_precompiles,
-        observer,
+        observer_config,
     )
 }
 
@@ -296,20 +291,17 @@ fn measure_gas_with_full_limit<
     contract_decoder: &RwLock<ContractDecoder>,
 ) -> Result<GasMeasurement, ProviderErrorForChainSpec<ChainSpecT>> {
     let ObservedExecution {
-        evm_observed_data,
-        execution_result,
-        ..
-    } = observe_execution(observer_config, |observer| {
-        call::run_call::<'_, ChainSpecT, _, _, _>(
-            context.blockchain,
-            context.new_block_env(),
-            context.state,
-            context.cfg_env.clone(),
-            context.transaction.clone(),
-            context.custom_precompiles,
-            observer,
-        )
-    })?;
+        observed: evm_observed_data,
+        execution: execution_result,
+    } = call::run_call::<ChainSpecT, _, _>(
+        context.blockchain,
+        context.new_block_env(),
+        context.state,
+        context.cfg_env.clone(),
+        context.transaction.clone(),
+        context.custom_precompiles,
+        observer_config,
+    )?;
 
     let initial_gas_or_failure = match execution_result.result {
         ExecutionResult::Success { gas, .. } => {
@@ -360,20 +352,18 @@ fn probe_gas_limit<ChainSpecT: ProviderChainSpec<SignedTransaction: TransactionM
     gas_limit: u64,
     estimation_mode: GasEstimationMode,
 ) -> Result<GasProbe, ProviderErrorForChainSpec<ChainSpecT>> {
-    let observed_limited_execution = observe_execution(observer_config, |observer| {
-        run_with_gas_limit(context, gas_limit, observer)
-    })?;
+    let observed_limited_execution = run_with_gas_limit(context, gas_limit, observer_config)?;
 
     let accepted = estimation_mode.accepts(
         observed_limited_execution.result(),
-        &observed_limited_execution.evm_observed_data.execution_trace,
+        &observed_limited_execution.observed.execution_trace,
     );
     let should_include_traces = observer_config
         .include_call_traces
         .should_include(|| !accepted);
 
-    let call_trace = should_include_traces
-        .then_some(observed_limited_execution.evm_observed_data.execution_trace);
+    let call_trace =
+        should_include_traces.then_some(observed_limited_execution.observed.execution_trace);
 
     Ok(GasProbe {
         accepted,
