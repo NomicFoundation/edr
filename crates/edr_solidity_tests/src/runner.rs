@@ -286,12 +286,16 @@ impl<
                 }
             }
             if let Some(evm_version) = overrides.evm_version.as_deref() {
-                match evm_version.parse() {
-                    Ok(spec) => executor.set_spec_id(spec),
-                    Err(_) => {
-                        return Err(format!("unknown EVM version: '{evm_version}'"));
-                    }
-                }
+                let spec = evm_version
+                    .parse()
+                    .or_else(|err| {
+                        // Hardhat uses "cancun", while the EVM parser expects "Cancun".
+                        let mut name = evm_version.to_owned();
+                        name.get_mut(..1).ok_or(err)?.make_ascii_uppercase();
+                        name.parse()
+                    })
+                    .map_err(|_unknown| format!("unknown EVM version: '{evm_version}'"))?;
+                executor.set_spec_id(spec);
             }
         }
         Ok(())
