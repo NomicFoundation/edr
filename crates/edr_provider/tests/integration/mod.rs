@@ -23,6 +23,7 @@ mod eip8037;
 mod eip8038;
 mod eip8246;
 mod estimate_gas;
+mod eth_fee_history_fork;
 mod eth_get_proof;
 mod eth_max_priority_fee_per_gas;
 mod eth_request_serialization;
