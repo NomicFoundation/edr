@@ -4,6 +4,7 @@ pub mod block;
 pub mod chains;
 pub mod difficulty;
 mod eip2718;
+mod evm;
 pub mod hardfork;
 pub mod pooled;
 pub mod receipt;
@@ -18,7 +19,7 @@ use edr_eip1559::{BaseFeeParams, ConstantBaseFeeParams};
 pub use revm_context_interface::result::OutOfGasError;
 
 pub use self::{
-    eip2718::TypedEnvelope, hardfork::L1Hardfork, pooled::L1PooledTransaction,
+    eip2718::TypedEnvelope, evm::L1EvmExecutor, hardfork::L1Hardfork, pooled::L1PooledTransaction,
     r#type::L1TransactionType, request::L1TransactionRequest, signed::L1SignedTransaction,
     spec::L1ChainSpec,
 };

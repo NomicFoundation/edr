@@ -5,8 +5,8 @@ use edr_blockchain_api::BlockHashByNumber;
 use edr_chain_spec::{EvmSpecId, TransactionValidation};
 use edr_chain_spec_evm::{
     result::{ExecutionResult, ExecutionResultAndState},
-    BlockEnvTrait, CfgEnv, ContextForChainSpec, DatabaseComponentError, EvmChainSpec, Inspector,
-    TransactionError,
+    BlockEnvTrait, CfgEnv, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
+    EvmExecutor as _, Inspector, TransactionError,
 };
 use edr_database_components::{DatabaseComponents, WrapDatabaseRef};
 use edr_precompile::{OverriddenPrecompileProvider, PrecompileFn};
@@ -94,17 +94,12 @@ pub fn dry_run<
     let database = WrapDatabaseRef(DatabaseComponents { blockchain, state });
 
     let mut precompile_provider = OverriddenPrecompileProvider::with_precompiles(
-        EvmChainSpecT::new_precompile_provider(cfg.spec.clone()),
+        EvmChainSpecT::Evm::new_precompile_provider(cfg.spec.clone()),
         custom_precompiles.clone(),
     );
 
-    let result = EvmChainSpecT::dry_run_without_inspector(
-        block,
-        cfg,
-        transaction,
-        database,
-        &mut precompile_provider,
-    )?;
+    let result =
+        EvmChainSpecT::Evm::dry_run(block, cfg, transaction, database, &mut precompile_provider)?;
 
     Ok(ExecutionResultAndStateWithMetadata::new(
         result,
@@ -152,11 +147,11 @@ pub fn dry_run_with_inspector<
     let database = WrapDatabaseRef(DatabaseComponents { blockchain, state });
 
     let mut precompile_provider = OverriddenPrecompileProvider::with_precompiles(
-        EvmChainSpecT::new_precompile_provider(cfg.spec.clone()),
+        EvmChainSpecT::Evm::new_precompile_provider(cfg.spec.clone()),
         custom_precompiles.clone(),
     );
 
-    let result = EvmChainSpecT::dry_run_with_inspector(
+    let result = EvmChainSpecT::Evm::dry_run_with_inspector(
         block,
         cfg,
         transaction,

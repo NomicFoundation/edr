@@ -13,12 +13,8 @@ use edr_chain_spec::{
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
-    handler::{EthInstructions, EthPrecompiles},
-    interpreter::InterpreterResult,
-    to_evm_cfg_env, BlockEnvChainSpec, BlockEnvConstructor as _, BlockEnvTrait, CfgEnv, Context,
-    ContextForChainSpec, Database, DatabaseComponentError, Evm, EvmChainSpec, ExecuteEvm as _,
-    ExecutionResultAndState, HeaderAndEvmSpec, InspectEvm as _, Inspector, Journal, LocalContext,
-    PrecompileProvider, TransactionError,
+    BlockEnvChainSpec, BlockEnvConstructor as _, CfgEnv, DatabaseComponentError, EvmChainSpec,
+    HeaderAndEvmSpec, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;
@@ -35,7 +31,6 @@ use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, Bytes, HashMap, U256};
 use edr_receipt::{log::FilterLog, ExecutionReceiptChainSpec};
 use edr_state_api::{State, StateDiff};
-use revm_context_interface::JournalTr as _;
 use serde::{de::DeserializeOwned, Serialize};
 
 use crate::{
@@ -77,13 +72,6 @@ impl BlockChainSpec for L1ChainSpec {
         FetchRemoteReceiptError<<Self::Receipt as TryFrom<Self::RpcReceipt>>::Error>;
 }
 
-impl BlockEnvChainSpec for L1ChainSpec {
-    type BlockEnv<'header, BlockHeaderT>
-        = HeaderAndEvmSpec<'header, BlockHeaderT, Self::ProtocolHardfork>
-    where
-        BlockHeaderT: 'header + BlockEnvForHardfork<Self::ProtocolHardfork>;
-}
-
 impl ChainSpec for L1ChainSpec {
     type HaltReason = HaltReason;
     type SignedTransaction = L1SignedTransaction;
@@ -93,103 +81,15 @@ impl ContextChainSpec for L1ChainSpec {
     type Context = ();
 }
 
+impl BlockEnvChainSpec for L1ChainSpec {
+    type BlockEnv<'header, BlockHeaderT>
+        = HeaderAndEvmSpec<'header, BlockHeaderT, Self::ProtocolHardfork>
+    where
+        BlockHeaderT: 'header + BlockEnvForHardfork<Self::ProtocolHardfork>;
+}
+
 impl EvmChainSpec for L1ChainSpec {
-    type PrecompileProvider<BlockEnvT: BlockEnvTrait, DatabaseT: Database> = EthPrecompiles;
-
-    fn new_precompile_provider<BlockEnvT: BlockEnvTrait, DatabaseT: Database>(
-        hardfork: Self::ProtocolHardfork,
-    ) -> Self::PrecompileProvider<BlockEnvT, DatabaseT> {
-        EthPrecompiles::new(hardfork.into())
-    }
-
-    fn dry_run_without_inspector<
-        BlockEnvT: BlockEnvTrait,
-        DatabaseT: Database,
-        PrecompileProviderT: PrecompileProvider<
-            ContextForChainSpec<Self, BlockEnvT, DatabaseT>,
-            Output = InterpreterResult,
-        >,
-    >(
-        block: BlockEnvT,
-        cfg: CfgEnv<Self::ProtocolHardfork>,
-        transaction: Self::SignedTransaction,
-        database: DatabaseT,
-        precompile_provider: PrecompileProviderT,
-    ) -> Result<
-        ExecutionResultAndState<Self::HaltReason>,
-        TransactionError<
-            DatabaseT::Error,
-            <Self::SignedTransaction as TransactionValidation>::ValidationError,
-        >,
-    > {
-        let cfg = to_evm_cfg_env::<Self>(cfg);
-        let hardfork = cfg.spec;
-        let context = Context {
-            block,
-            tx: transaction,
-            journaled_state: Journal::new(database),
-            cfg,
-            chain: (),
-            local: LocalContext::default(),
-            error: Ok(()),
-        };
-
-        let mut evm = Evm::new(
-            context,
-            EthInstructions::new_mainnet_with_spec(hardfork),
-            precompile_provider,
-        );
-
-        evm.replay().map_err(TransactionError::from)
-    }
-
-    fn dry_run_with_inspector<
-        BlockEnvT: BlockEnvTrait,
-        DatabaseT: Database,
-        InspectorT: Inspector<ContextForChainSpec<Self, BlockEnvT, DatabaseT>>,
-        PrecompileProviderT: PrecompileProvider<
-            ContextForChainSpec<Self, BlockEnvT, DatabaseT>,
-            Output = InterpreterResult,
-        >,
-    >(
-        block: BlockEnvT,
-        cfg: CfgEnv<Self::ProtocolHardfork>,
-        transaction: Self::SignedTransaction,
-        database: DatabaseT,
-        precompile_provider: PrecompileProviderT,
-        inspector: InspectorT,
-    ) -> Result<
-        ExecutionResultAndState<Self::HaltReason>,
-        TransactionError<
-            DatabaseT::Error,
-            <Self::SignedTransaction as TransactionValidation>::ValidationError,
-        >,
-    > {
-        let cfg = to_evm_cfg_env::<Self>(cfg);
-        let hardfork = cfg.spec;
-        let context = Context {
-            block,
-            // We need to pass a transaction here to properly initialize the context.
-            // This default transaction is immediately overridden by the actual transaction passed
-            // to `InspectEvm::inspect_tx`, so its values do not affect the inspection
-            // process.
-            tx: Self::SignedTransaction::default(),
-            cfg,
-            journaled_state: Journal::new(database),
-            chain: (),
-            local: LocalContext::default(),
-            error: Ok(()),
-        };
-
-        let mut evm = Evm::new_with_inspector(
-            context,
-            inspector,
-            EthInstructions::new_mainnet_with_spec(hardfork),
-            precompile_provider,
-        );
-
-        evm.inspect_tx(transaction).map_err(TransactionError::from)
-    }
+    type Evm = crate::L1EvmExecutor;
 }
 
 impl ExecutionChainSpec for L1ChainSpec {

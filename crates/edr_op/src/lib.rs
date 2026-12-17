@@ -11,6 +11,7 @@ pub mod block;
 pub mod eip1559;
 /// Types for OP's EIP-2718 envelope.
 pub mod eip2718;
+mod evm;
 /// OP harforks.
 pub mod hardfork;
 /// Types and constants for OP predeploys.
@@ -30,7 +31,7 @@ pub mod transaction;
 
 pub use op_revm::L1BlockInfo;
 
-pub use self::{hardfork::OpHardfork, spec::OpChainSpec};
+pub use self::{evm::OpEvmExecutor, hardfork::OpHardfork, spec::OpChainSpec};
 
 /// OP Stack chain type
 pub const CHAIN_TYPE: &str = "op";

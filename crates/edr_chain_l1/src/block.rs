@@ -16,7 +16,7 @@ use edr_chain_spec::{
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
-    config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
+    config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec, EvmExecutor as _,
     ExecutionResultAndState, HeaderAndEvmSpec, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
@@ -379,7 +379,7 @@ impl<
                     >,
                 >,
             > = OverriddenPrecompileProvider::with_precompiles(
-                ChainSpecT::new_precompile_provider(hardfork.clone()),
+                ChainSpecT::Evm::new_precompile_provider(hardfork.clone()),
                 custom_precompiles.clone(),
             );
             precompile_provider.into_addresses()
