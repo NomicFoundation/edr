@@ -2982,7 +2982,6 @@ dependencies = [
  "edr_block_builder_api",
  "edr_block_remote",
  "edr_chain_spec",
- "edr_chain_spec_evm",
  "edr_chain_spec_receipt",
  "edr_chain_spec_rpc",
  "edr_utils",

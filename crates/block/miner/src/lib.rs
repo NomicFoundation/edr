@@ -213,7 +213,9 @@ where
         SignedTransaction: 'static
                                + Clone
                                + Debug
-                               + TransactionValidation<ValidationError: PartialEq>,
+                               + TransactionValidation<
+            ValidationError: PartialEq + From<EvmTransactionValidationError>,
+        >,
     >,
 {
     let block_inputs = BlockInputs::empty(blockchain.hardfork());
