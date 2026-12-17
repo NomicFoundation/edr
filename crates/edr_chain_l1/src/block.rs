@@ -263,9 +263,9 @@ impl<
         BlockT: ?Sized + Block<ChainSpecT::SignedTransaction>,
         BlockchainErrorT: Debug + 'static + std::error::Error + Send + Sync,
         ChainSpecT: BlockChainSpec<
-            ProtocolHardfork: PartialOrd,
-            SignedTransaction: Clone + ExecutableTransaction,
-        >,
+                ProtocolHardfork: PartialOrd,
+                SignedTransaction: Clone + ExecutableTransaction,
+            > + EvmChainSpec,
         ExecutionReceiptBuilderT: ExecutionReceiptBuilder<
             ChainSpecT::HaltReason,
             ChainSpecT::ProtocolHardfork,
@@ -594,9 +594,9 @@ impl<
         BlockT: ?Sized + Block<ChainSpecT::SignedTransaction>,
         BlockchainErrorT: Debug + 'static + std::error::Error + Send + Sync,
         ChainSpecT: BlockChainSpec<
-            ProtocolHardfork: PartialOrd,
-            SignedTransaction: Clone + ExecutableTransaction + alloy_rlp::Encodable,
-        >,
+                ProtocolHardfork: PartialOrd,
+                SignedTransaction: Clone + ExecutableTransaction + alloy_rlp::Encodable,
+            > + EvmChainSpec,
         ExecutionReceiptBuilderT: ExecutionReceiptBuilder<
             ChainSpecT::HaltReason,
             ChainSpecT::ProtocolHardfork,

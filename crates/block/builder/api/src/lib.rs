@@ -7,7 +7,7 @@ pub use edr_blockchain_api::Blockchain;
 use edr_chain_spec::{
     ChainSpec, EvmSpecId, HaltReasonTrait, ProtocolHardforkChainSpec, TransactionValidation,
 };
-use edr_chain_spec_evm::{config::EvmConfig, EvmChainSpec};
+use edr_chain_spec_evm::config::EvmConfig;
 pub use edr_chain_spec_evm::{result::ExecutionResult, Cfg, CfgEnv, TransactionError};
 pub use edr_database_components::DatabaseComponentError;
 use edr_observability::{
@@ -150,7 +150,7 @@ pub trait BlockBuilder<
     // ```
     // BlockBuilder::<'_, MyChainSpec, _, _>
     // ```
-    ChainSpecT: ?Sized + EvmChainSpec,
+    ChainSpecT: ?Sized + ChainSpec + ProtocolHardforkChainSpec,
     BlockReceiptT,
     BlockT: ?Sized,
 >: Sized
