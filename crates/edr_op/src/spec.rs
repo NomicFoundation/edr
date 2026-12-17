@@ -13,15 +13,12 @@ use edr_chain_config::ChainConfig;
 use edr_chain_l1::rpc::{call::L1CallRequest, TransactionRequest};
 use edr_chain_spec::{
     BlockContext, BlockEnvForHardfork, ChainSpec, ContextChainSpec, EvmHaltReason,
-    EvmHardforkChainSpec, EvmTransactionValidationError, ProtocolHardforkChainSpec,
-    TransactionValidation,
+    EvmHardforkChainSpec, ProtocolHardforkChainSpec, TransactionValidation,
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
-    handler::EthInstructions, to_evm_cfg_env, BlockEnvChainSpec, BlockEnvConstructor as _, Context,
-    ContextForChainSpec, Database, DatabaseComponentError, Evm, EvmChainSpec, ExecuteEvm as _,
-    ExecutionResultAndState, HeaderAndEvmSpec, InspectEvm as _, InterpreterResult, LocalContext,
-    PrecompileProvider, TransactionError,
+    BlockEnvChainSpec, BlockEnvConstructor as _, DatabaseComponentError, EvmChainSpec,
+    HeaderAndEvmSpec, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;
@@ -47,8 +44,8 @@ use edr_provider::{
 use edr_receipt::ExecutionReceiptChainSpec;
 use edr_state_api::{State, StateDebug as _, StateDiff};
 use edr_state_persistent_trie::PersistentStateTrie;
-use op_revm::{precompiles::OpPrecompiles, L1BlockInfo, OpEvm};
-use revm_context::{result::EVMError, CfgEnv, Journal, JournalTr as _};
+use op_revm::L1BlockInfo;
+use revm_context::CfgEnv;
 use serde::{de::DeserializeOwned, Serialize};
 
 use crate::{
@@ -65,30 +62,8 @@ use crate::{
     transaction::{
         pooled::OpPooledTransaction, request::OpTransactionRequest, signed::OpSignedTransaction,
     },
-    HaltReason, Hardfork, InvalidTransaction,
+    HaltReason, Hardfork,
 };
-
-fn cast_evm_error<DatabaseErrorT: Debug + std::error::Error>(
-    error: EVMError<DatabaseErrorT, InvalidTransaction>,
-) -> TransactionError<DatabaseErrorT, InvalidTransaction> {
-    match error {
-        EVMError::Custom(error) => TransactionError::Custom(error),
-        EVMError::CustomAny(error) => TransactionError::CustomAny(error),
-        EVMError::Database(error) => TransactionError::Database(error),
-        EVMError::Header(error) => TransactionError::InvalidHeader(error),
-        EVMError::Transaction(error) => {
-            if let InvalidTransaction::Base(EvmTransactionValidationError::LackOfFundForMaxFee {
-                fee,
-                balance,
-            }) = error
-            {
-                TransactionError::LackOfFundForMaxFee { fee, balance }
-            } else {
-                TransactionError::InvalidTransaction(error)
-            }
-        }
-    }
-}
 
 /// Chain specification for the Ethereum JSON-RPC API.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, RlpEncodable)]
@@ -105,13 +80,6 @@ impl BlockChainSpec for OpChainSpec {
         FetchRemoteReceiptError<<Self::Receipt as TryFrom<Self::RpcReceipt>>::Error>;
 }
 
-impl BlockEnvChainSpec for OpChainSpec {
-    type BlockEnv<'header, BlockHeaderT>
-        = HeaderAndEvmSpec<'header, BlockHeaderT, Self::ProtocolHardfork>
-    where
-        BlockHeaderT: 'header + edr_chain_spec::BlockEnvForHardfork<Self::ProtocolHardfork>;
-}
-
 impl ChainSpec for OpChainSpec {
     type HaltReason = HaltReason;
     type SignedTransaction = OpSignedTransaction;
@@ -121,109 +89,15 @@ impl ContextChainSpec for OpChainSpec {
     type Context = L1BlockInfo;
 }
 
+impl BlockEnvChainSpec for OpChainSpec {
+    type BlockEnv<'header, BlockHeaderT>
+        = HeaderAndEvmSpec<'header, BlockHeaderT, Self::ProtocolHardfork>
+    where
+        BlockHeaderT: 'header + edr_chain_spec::BlockEnvForHardfork<Self::ProtocolHardfork>;
+}
+
 impl EvmChainSpec for OpChainSpec {
-    type PrecompileProvider<BlockT: revm_context::Block, DatabaseT: Database> = OpPrecompiles;
-
-    fn new_precompile_provider<BlockT: revm_context::Block, DatabaseT: Database>(
-        hardfork: Self::ProtocolHardfork,
-    ) -> Self::PrecompileProvider<BlockT, DatabaseT> {
-        OpPrecompiles::new_with_spec(hardfork.into())
-    }
-
-    fn dry_run_without_inspector<
-        BlockT: revm_context::Block,
-        DatabaseT: Database,
-        PrecompileProviderT: PrecompileProvider<
-            ContextForChainSpec<Self, BlockT, DatabaseT>,
-            Output = InterpreterResult,
-        >,
-    >(
-        block: BlockT,
-        cfg: CfgEnv<Self::ProtocolHardfork>,
-        transaction: Self::SignedTransaction,
-        mut database: DatabaseT,
-        precompile_provider: PrecompileProviderT,
-    ) -> Result<
-        ExecutionResultAndState<Self::HaltReason>,
-        TransactionError<
-            DatabaseT::Error,
-            <Self::SignedTransaction as TransactionValidation>::ValidationError,
-        >,
-    > {
-        let cfg = to_evm_cfg_env::<Self>(cfg);
-        let hardfork = cfg.spec.into();
-        let chain = L1BlockInfo::try_fetch(&mut database, block.number(), cfg.spec)
-            .map_err(TransactionError::Database)?;
-
-        let context = Context {
-            block,
-            tx: transaction,
-            journaled_state: Journal::new(database),
-            cfg,
-            chain,
-            local: LocalContext::default(),
-            error: Ok(()),
-        };
-
-        let mut evm = OpEvm(Evm::new(
-            context,
-            EthInstructions::new_mainnet_with_spec(hardfork),
-            precompile_provider,
-        ));
-
-        evm.replay().map_err(cast_evm_error)
-    }
-
-    fn dry_run_with_inspector<
-        BlockT: revm_context::Block,
-        DatabaseT: revm_context::Database,
-        InspectorT: edr_chain_spec_evm::Inspector<ContextForChainSpec<Self, BlockT, DatabaseT>>,
-        PrecompileProviderT: PrecompileProvider<
-            ContextForChainSpec<Self, BlockT, DatabaseT>,
-            Output = InterpreterResult,
-        >,
-    >(
-        block: BlockT,
-        cfg: CfgEnv<Self::ProtocolHardfork>,
-        transaction: Self::SignedTransaction,
-        mut database: DatabaseT,
-        precompile_provider: PrecompileProviderT,
-        inspector: InspectorT,
-    ) -> Result<
-        ExecutionResultAndState<Self::HaltReason>,
-        TransactionError<
-            DatabaseT::Error,
-            <Self::SignedTransaction as TransactionValidation>::ValidationError,
-        >,
-    > {
-        let cfg = to_evm_cfg_env::<Self>(cfg);
-        let hardfork = cfg.spec.into();
-        let chain = L1BlockInfo::try_fetch(&mut database, block.number(), cfg.spec)
-            .map_err(TransactionError::Database)?;
-
-        let context = Context {
-            block,
-            // We need to pass a transaction here to properly initialize the context.
-            // This default transaction is immediately overridden by the actual transaction passed
-            // to `InspectEvm::inspect_tx`, so its values do not affect the inspection
-            // process.
-            tx: Self::SignedTransaction::default(),
-            journaled_state: Journal::new(database),
-            cfg,
-            chain,
-            local: LocalContext::default(),
-            error: Ok(()),
-        };
-
-        let mut evm = OpEvm(Evm::new_with_inspector(
-            context,
-            inspector,
-            EthInstructions::new_mainnet_with_spec(hardfork),
-            precompile_provider,
-        ));
-
-        evm.inspect_tx(transaction).map_err(cast_evm_error)
-    }
+    type Evm = crate::OpEvmExecutor;
 }
 
 impl ExecutionChainSpec for OpChainSpec {
