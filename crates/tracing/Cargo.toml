@@ -5,7 +5,6 @@ edition.workspace = true
 
 [dependencies]
 derive-where.workspace = true
-edr_block_builder_api.workspace = true
 edr_blockchain_api.workspace = true
 edr_chain_spec.workspace = true
 edr_chain_spec_evm.workspace = true

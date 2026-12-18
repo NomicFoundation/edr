@@ -5,16 +5,15 @@ use edr_block_api::{
 };
 use edr_block_builder_api::BlockBuilder;
 use edr_block_remote::{FetchRemoteReceiptError, RemoteBlock};
-use edr_chain_spec::{BlockEnvChainSpec, ChainSpec, TransactionValidation};
-use edr_chain_spec_evm::EvmChainSpec;
+use edr_chain_spec::{ChainSpec, ProtocolHardforkChainSpec, TransactionValidation};
 use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_chain_spec_rpc::RpcChainSpec;
 use edr_utils::CastArcFrom;
 
 /// Trait for specifying the types representing and building a chain's blocks.
 pub trait BlockChainSpec:
-    BlockEnvChainSpec
-    + EvmChainSpec
+    ChainSpec
+    + ProtocolHardforkChainSpec
     + GenesisBlockFactory<
         LocalBlock: Block<Self::SignedTransaction>
                         + BlockReceipts<Arc<Self::Receipt>>

@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 edr_chain_spec.workspace = true
 edr_database_components.workspace = true
+edr_eip7892.workspace = true
 edr_primitives.workspace = true
 revm-context = { workspace = true, features = ["optional_balance_check", "optional_block_gas_limit", "optional_eip3607"] }
 revm-handler.workspace = true

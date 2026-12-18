@@ -1,6 +1,7 @@
 //! Rules a transaction must satisfy before execution.
 
-use edr_chain_spec::{EvmSpecId, EvmTransactionValidationError, Transaction};
+use edr_chain_spec::{EvmSpecId, EvmTransactionValidationError};
+use revm_context_interface::Transaction;
 use revm_handler::validation::validate_initial_tx_gas;
 use revm_interpreter::gas::calculate_initial_tx_gas_for_tx;
 

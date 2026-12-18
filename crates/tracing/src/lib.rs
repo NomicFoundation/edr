@@ -4,7 +4,6 @@
 use std::fmt::Debug;
 
 use derive_where::derive_where;
-use edr_block_builder_api::WrapDatabaseRef;
 use edr_blockchain_api::BlockHashByNumber;
 use edr_chain_spec::HaltReasonTrait;
 use edr_chain_spec_evm::{
@@ -15,7 +14,7 @@ use edr_chain_spec_evm::{
     result::{ExecutionResult, Output, ResultGas},
     ContextTrait, Inspector, JournalTrait,
 };
-use edr_database_components::DatabaseComponents;
+use edr_database_components::{DatabaseComponents, WrapDatabaseRef};
 use edr_primitives::{bytecode::opcode, Address, Bytecode, Bytes, U256};
 use edr_state_api::State;
 use revm_inspector::JournalExt;

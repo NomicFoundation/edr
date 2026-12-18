@@ -7,7 +7,6 @@ use edr_primitives::{Address, B256, U256};
 pub use revm_context_interface::{
     block::BlobExcessGasAndPrice,
     result::{HaltReasonTr as HaltReasonTrait, OutOfGasError},
-    Block as BlockEnvTrait, Transaction,
 };
 
 pub use self::transaction::{ExecutableTransaction, TransactionValidation};
@@ -24,24 +23,10 @@ pub type EvmSpecId = revm_primitives::hardfork::SpecId;
 /// Error type for Ethereum transaction validation.
 pub type EvmTransactionValidationError = revm_context_interface::result::InvalidTransaction;
 
-/// Trait for specifying the types representing a chain's block environment.
-pub trait BlockEnvChainSpec: ProtocolHardforkChainSpec {
-    /// Type representing a block environment; i.e. the header of the block
-    /// (being mined) and its hardfork.
-    type BlockEnv<'env, BlockHeaderT>: BlockEnvConstructor<'env, Self::ProtocolHardfork, &'env BlockHeaderT>
-        + BlockEnvTrait
-    where
-        BlockHeaderT: 'env + BlockEnvForHardfork<Self::ProtocolHardfork>;
-}
-
-/// A trait for constructing a (partial) block header into an EVM block.
-pub trait BlockEnvConstructor<'constructor, HardforkT, HeaderT> {
-    /// Converts the instance into an EVM block.
-    fn new_block_env(
-        header: HeaderT,
-        hardfork: HardforkT,
-        scheduled_blob_params: Option<&'constructor ScheduledBlobParams>,
-    ) -> Self;
+/// The block a transaction runs in: its header and the chain's blob schedule.
+pub struct BlockContext<'block, BlockHeaderT> {
+    pub header: &'block BlockHeaderT,
+    pub scheduled_blob_params: Option<&'block ScheduledBlobParams>,
 }
 
 /// Trait for providing block environment values for a specific hardfork.
@@ -136,7 +121,5 @@ pub trait ChainSpec {
     /// The chain's halt reason type.
     type HaltReason: HaltReasonTrait + 'static;
     /// The chain's signed transaction type.
-    type SignedTransaction: ExecutableTransaction
-        + revm_context_interface::Transaction
-        + TransactionValidation;
+    type SignedTransaction: ExecutableTransaction + TransactionValidation;
 }
