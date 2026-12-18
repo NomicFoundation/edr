@@ -13,8 +13,7 @@ use edr_chain_spec::{
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
-    BlockEnvChainSpec, BlockEnvConstructor as _, CfgEnv, DatabaseComponentError, EvmChainSpec,
-    HeaderAndEvmSpec, TransactionError,
+    BlockEnvChainSpec, BlockEnvConstructor as _, CfgEnv, DatabaseComponentError, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;
@@ -79,17 +78,6 @@ impl ChainSpec for L1ChainSpec {
 
 impl ContextChainSpec for L1ChainSpec {
     type Context = ();
-}
-
-impl BlockEnvChainSpec for L1ChainSpec {
-    type BlockEnv<'header, BlockHeaderT>
-        = HeaderAndEvmSpec<'header, BlockHeaderT, Self::ProtocolHardfork>
-    where
-        BlockHeaderT: 'header + BlockEnvForHardfork<Self::ProtocolHardfork>;
-}
-
-impl EvmChainSpec for L1ChainSpec {
-    type Evm = crate::L1EvmExecutor;
 }
 
 impl ExecutionChainSpec for L1ChainSpec {

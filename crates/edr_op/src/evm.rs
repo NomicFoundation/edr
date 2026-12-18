@@ -2,9 +2,10 @@ use core::fmt::Debug;
 
 use edr_chain_spec::{EvmTransactionValidationError, TransactionValidation};
 use edr_chain_spec_evm::{
-    handler::EthInstructions, to_evm_cfg_env, CfgEnv, Context, ContextForChainSpec, Database, Evm,
-    EvmExecutor, ExecuteEvm as _, ExecutionResultAndState, InspectEvm as _, InterpreterResult,
-    Journal, JournalTrait as _, LocalContext, PrecompileProvider, TransactionError,
+    handler::EthInstructions, to_evm_cfg_env, BlockEnvChainSpec, CfgEnv, Context,
+    ContextForChainSpec, Database, Evm, EvmChainSpec, EvmExecutor, ExecuteEvm as _,
+    ExecutionResultAndState, HeaderAndEvmSpec, InspectEvm as _, InterpreterResult, Journal,
+    JournalTrait as _, LocalContext, PrecompileProvider, TransactionError,
 };
 use op_revm::{precompiles::OpPrecompiles, L1BlockInfo, OpEvm};
 use revm_context::result::EVMError;
@@ -140,5 +141,109 @@ fn cast_evm_error<DatabaseErrorT: Debug + std::error::Error>(
                 TransactionError::InvalidTransaction(error)
             }
         }
+    }
+}
+
+impl BlockEnvChainSpec for OpChainSpec {
+    type BlockEnv<'header, BlockHeaderT>
+        = HeaderAndEvmSpec<'header, BlockHeaderT, Self::ProtocolHardfork>
+    where
+        BlockHeaderT: 'header + edr_chain_spec::BlockEnvForHardfork<Self::ProtocolHardfork>;
+}
+
+impl EvmChainSpec for OpChainSpec {
+    type Evm = crate::OpEvmExecutor;
+}
+
+#[cfg(test)]
+mod tests {
+    use edr_block_header::{BlobGas, BlockHeader};
+    use edr_chain_spec_evm::{BlockEnvConstructor as _, BlockEnvTrait as _};
+    use edr_primitives::{Address, Bloom, Bytes, B256, B64, U256};
+
+    use super::*;
+
+    fn build_block_header(blob_gas: Option<BlobGas>) -> BlockHeader {
+        BlockHeader {
+            parent_hash: B256::default(),
+            ommers_hash: B256::default(),
+            beneficiary: Address::default(),
+            state_root: B256::default(),
+            transactions_root: B256::default(),
+            receipts_root: B256::default(),
+            logs_bloom: Bloom::default(),
+            difficulty: U256::default(),
+            number: 124,
+            gas_limit: u64::default(),
+            gas_used: 1337,
+            timestamp: 0,
+            extra_data: Bytes::default(),
+            mix_hash: B256::default(),
+            nonce: B64::from(99u64),
+            base_fee_per_gas: None,
+            withdrawals_root: None,
+            blob_gas,
+            parent_beacon_block_root: None,
+            requests_hash: Some(B256::random()),
+            block_access_list_hash: None,
+            slot_number: None,
+        }
+    }
+
+    #[test]
+    fn op_block_constructor_should_not_default_excess_blob_gas_for_cancun() {
+        let header = build_block_header(None); // No blob gas information
+
+        let block = <OpChainSpec as BlockEnvChainSpec>::BlockEnv::new_block_env(
+            &header,
+            Hardfork::Ecotone,
+            None,
+        );
+        assert_eq!(block.blob_excess_gas_and_price(), None);
+    }
+
+    #[test]
+    fn op_block_constructor_should_not_default_excess_blob_gas_before_cancun() {
+        let header = build_block_header(None); // No blob gas information
+
+        let block = <OpChainSpec as BlockEnvChainSpec>::BlockEnv::new_block_env(
+            &header,
+            Hardfork::Canyon,
+            None,
+        );
+        assert_eq!(block.blob_excess_gas_and_price(), None);
+    }
+
+    #[test]
+    fn op_block_constructor_should_not_default_excess_blob_gas_after_cancun() {
+        let header = build_block_header(None); // No blob gas information
+
+        let block = <OpChainSpec as BlockEnvChainSpec>::BlockEnv::new_block_env(
+            &header,
+            Hardfork::Isthmus,
+            None,
+        );
+        assert_eq!(block.blob_excess_gas_and_price(), None);
+    }
+
+    #[test]
+    fn op_block_constructor_should_use_existing_excess_blob_gas() {
+        let excess_gas = 0x80000u64;
+        let blob_gas = BlobGas {
+            excess_gas,
+            gas_used: 0x80000u64,
+        };
+        let header = build_block_header(Some(blob_gas)); // blob gas present
+
+        let block = <OpChainSpec as BlockEnvChainSpec>::BlockEnv::new_block_env(
+            &header,
+            Hardfork::Ecotone,
+            None,
+        );
+
+        let blob_excess_gas = block
+            .blob_excess_gas_and_price()
+            .expect("Blob excess gas should be set");
+        assert_eq!(blob_excess_gas.excess_blob_gas, excess_gas);
     }
 }
