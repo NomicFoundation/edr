@@ -1,15 +1,17 @@
 use edr_chain_spec::{
-    ChainSpec, ContextChainSpec, EvmSpecId, ProtocolHardforkChainSpec, TransactionValidation,
+    BlockEnvForHardfork, ChainSpec, ContextChainSpec, EvmSpecId, ProtocolHardforkChainSpec,
+    TransactionValidation,
 };
 use edr_chain_spec_evm::{
     handler::{EthInstructions, EthPrecompiles},
     interpreter::InterpreterResult,
-    to_evm_cfg_env, BlockEnvTrait, CfgEnv, Context, ContextForChainSpec, Database, Evm,
-    EvmExecutor, ExecuteEvm as _, ExecutionResultAndState, InspectEvm as _, Inspector, Journal,
-    JournalTrait as _, LocalContext, PrecompileProvider, Transaction, TransactionError,
+    to_evm_cfg_env, BlockEnvChainSpec, BlockEnvTrait, CfgEnv, Context, ContextForChainSpec,
+    Database, Evm, EvmChainSpec, EvmExecutor, ExecuteEvm as _, ExecutionResultAndState,
+    HeaderAndEvmSpec, InspectEvm as _, Inspector, Journal, JournalTrait as _, LocalContext,
+    PrecompileProvider, Transaction, TransactionError,
 };
 
-use crate::{HaltReason, InvalidTransaction};
+use crate::{HaltReason, InvalidTransaction, L1ChainSpec};
 
 /// Runs transactions in revm for L1 and the chains that share its execution
 /// rules.
@@ -121,4 +123,15 @@ impl<
 
         evm.inspect_tx(transaction).map_err(TransactionError::from)
     }
+}
+
+impl BlockEnvChainSpec for L1ChainSpec {
+    type BlockEnv<'header, BlockHeaderT>
+        = HeaderAndEvmSpec<'header, BlockHeaderT, Self::ProtocolHardfork>
+    where
+        BlockHeaderT: 'header + BlockEnvForHardfork<Self::ProtocolHardfork>;
+}
+
+impl EvmChainSpec for L1ChainSpec {
+    type Evm = crate::L1EvmExecutor;
 }
