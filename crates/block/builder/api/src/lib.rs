@@ -8,7 +8,7 @@ use edr_chain_spec::{
     ChainSpec, EvmSpecId, HaltReasonTrait, ProtocolHardforkChainSpec, TransactionValidation,
 };
 use edr_chain_spec_evm::config::EvmConfig;
-pub use edr_chain_spec_evm::{result::ExecutionResult, Cfg, CfgEnv, TransactionError};
+pub use edr_chain_spec_evm::{result::ExecutionResult, CfgEnv, TransactionError};
 pub use edr_database_components::DatabaseComponentError;
 use edr_observability::{
     EvmObservedData, EvmObserverCollectionError, EvmObserverConfig, ObservedExecutionError,

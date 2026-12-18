@@ -13,7 +13,7 @@ use edr_chain_spec_evm::{
 use edr_chain_spec_provider::ProviderChainSpec as _;
 use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_coverage::CoverageHitCollector;
-use edr_evm::{dry_run_with_inspector, run};
+use edr_evm::{dry_run, dry_run_with_inspector, ExecutionResultAndStateWithMetadata};
 use edr_primitives::{bytes, Address, Bytes, HashMap, HashSet, B256, U256};
 use edr_signer::public_key_to_address;
 use edr_state_api::{AccountModifierFn, DynState, StateDiff};
@@ -62,22 +62,28 @@ fn deploy_contract(
         ..BlockEnv::default()
     };
 
-    let result = run::<L1ChainSpec, _, _, _>(
+    let ExecutionResultAndStateWithMetadata {
+        result,
+        state: state_diff,
+        ..
+    } = dry_run::<L1ChainSpec, _, _, _>(
         blockchain,
-        state,
+        &*state,
         evm_config.to_cfg_env(blockchain.hardfork()),
         signed.into(),
         block_env,
         &HashMap::default(),
     )?;
+    state.commit(state_diff);
+
     let address = if let ExecutionResult::Success {
         output: Output::Create(_, Some(address)),
         ..
-    } = result.result
+    } = result
     {
         address
     } else {
-        panic!("Expected a contract creation, but got: {:?}", result.result);
+        panic!("Expected a contract creation, but got: {result:?}");
     };
 
     Ok(address)
