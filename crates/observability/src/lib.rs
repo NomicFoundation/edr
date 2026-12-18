@@ -2,7 +2,7 @@
 //!
 //! Callers describe what to observe with an [`EvmObserverConfig`], optionally
 //! with a [`DebugTraceRequest`], and receive an [`ObservedExecution`]. Each
-//! chain drives its engine's inspectors behind `ExecutionChainSpec`
+//! chain drives its EVM's inspectors behind `ExecutionChainSpec`
 //! (`edr_chain_spec_execution`), so no inspector type crosses the chain
 //! boundary.
 

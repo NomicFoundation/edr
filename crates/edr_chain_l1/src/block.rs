@@ -6,7 +6,7 @@ use edr_block_api::Block;
 use edr_block_builder_api::{
     BlockBuilder, BlockBuilderCreationError, BlockFinalizeError, BlockInputs,
     BlockTransactionError, BlockTransactionErrorForChainSpec, Blockchain, BuiltBlockAndState,
-    BuiltBlockAndStateWithMetadata, Cfg as _, CfgEnv, ExecutionResult, PrecompileFn,
+    BuiltBlockAndStateWithMetadata, CfgEnv, ExecutionResult, PrecompileFn,
 };
 use edr_block_header::{BlobGas, BlockConfig, HeaderOverrides, PartialHeader, Withdrawal};
 use edr_block_local::EthLocalBlock;
@@ -16,8 +16,8 @@ use edr_chain_spec::{
 };
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{
-    config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec, EvmExecutor as _,
-    ExecutionResultAndState, HeaderAndEvmSpec, TransactionError,
+    config::EvmConfig, Cfg as _, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
+    EvmExecutor as _, ExecutionResultAndState, HeaderAndEvmSpec, TransactionError,
 };
 use edr_chain_spec_execution::ExecutionChainSpec;
 use edr_chain_spec_receipt::ReceiptConstructor;
