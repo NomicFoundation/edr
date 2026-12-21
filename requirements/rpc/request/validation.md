@@ -27,7 +27,7 @@ A request MUST fail with an error when the transaction is a contract creation wi
 
 ## request-validation.eip4844-call-request
 
-A call request that sets `blobs` MUST fail with an error.
+A call request that sets `blobs` or `blobVersionedHashes` MUST fail with an error.
 
 - **Applies to:** `eth_call`, `eth_estimateGas`, `debug_traceCall`; all chains
 - **Rationale:** EDR doesn't simulate EIP-4844 transactions, as they serve rollups that post blobs and not contract or dapp development. Running the call without its blobs would return a wrong result.

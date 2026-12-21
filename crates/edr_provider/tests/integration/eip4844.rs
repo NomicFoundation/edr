@@ -112,6 +112,7 @@ fn new_shanghai_provider() -> anyhow::Result<Provider<L1ChainSpec>> {
 }
 
 const BLOBS_FIELD: &str = "blobs";
+const BLOB_VERSIONED_HASHES_FIELD: &str = "blobVersionedHashes";
 
 /// A call request as it arrives over JSON-RPC, with `blob_field` as its only
 /// EIP-4844 field.
@@ -119,6 +120,7 @@ fn call_request_with_blob_field(blob_field: &str) -> anyhow::Result<L1CallReques
     let request = fake_call_request();
     let blob_value = match blob_field {
         BLOBS_FIELD => serde_json::to_value(request.blobs)?,
+        BLOB_VERSIONED_HASHES_FIELD => serde_json::to_value(request.blob_hashes)?,
         _ => anyhow::bail!("unknown blob field: {blob_field}"),
     };
 
@@ -198,6 +200,27 @@ async fn debug_trace_call_unsupported() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn call_with_only_blobs_unsupported() -> anyhow::Result<()> {
     let request = call_request_with_blob_field(BLOBS_FIELD)?;
+
+    let provider = new_shanghai_provider()?;
+
+    let error = provider
+        .handle_request(ProviderRequest::with_single(MethodInvocation::Call(
+            request, None, None,
+        )))
+        .expect_err("Must return an error");
+
+    assert!(matches!(
+        error,
+        ProviderError::Eip4844CallRequestUnsupported
+    ));
+
+    Ok(())
+}
+
+/// Requirement: `request-validation.eip4844-call-request`
+#[tokio::test(flavor = "multi_thread")]
+async fn call_with_only_blob_versioned_hashes_unsupported() -> anyhow::Result<()> {
+    let request = call_request_with_blob_field(BLOB_VERSIONED_HASHES_FIELD)?;
 
     let provider = new_shanghai_provider()?;
 
