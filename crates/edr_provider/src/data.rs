@@ -1580,7 +1580,7 @@ where
             &mut ProviderData<ChainSpecT, TimerT>,
             &EvmConfig,
             HeaderOverrides<ChainSpecT::ProtocolHardfork>,
-            &EvmObserverConfig,
+            EvmObserverConfig,
         ) -> Result<
             MineBlockResultAndStateWithMetadata<
                 <ChainSpecT as GenesisBlockFactory>::LocalBlock,
@@ -1646,7 +1646,7 @@ where
             &mut ProviderData<ChainSpecT, TimerT>,
             &EvmConfig,
             HeaderOverrides<ChainSpecT::ProtocolHardfork>,
-            &EvmObserverConfig,
+            EvmObserverConfig,
         ) -> Result<
             MineBlockResultAndStateWithMetadata<
                 <ChainSpecT as GenesisBlockFactory>::LocalBlock,
@@ -1687,7 +1687,7 @@ where
         let observer_config =
             evm_observer_config(&self.observability, self.contract_decoder.clone());
 
-        let result = mine_fn(self, &evm_config, options, &observer_config)?;
+        let result = mine_fn(self, &evm_config, options, observer_config)?;
 
         if let Some(callback) = self.observability.on_collected_gas_report_fn.as_ref() {
             let mut contract_decoder = self.contract_decoder.write();
@@ -2516,7 +2516,7 @@ where
                 cfg_env,
                 transaction.clone(),
                 &custom_precompiles,
-                &observer_config,
+                observer_config,
             )?;
 
             if let Some(GasReportArgs {
@@ -2589,7 +2589,7 @@ where
         &mut self,
         evm_config: &EvmConfig,
         options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
-        observer_config: &EvmObserverConfig,
+        observer_config: EvmObserverConfig,
     ) -> Result<
         MineBlockResultAndStateWithMetadata<
             <ChainSpecT as GenesisBlockFactory>::LocalBlock,
@@ -2621,7 +2621,7 @@ where
         evm_config: &EvmConfig,
         options: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
         transaction: ChainSpecT::SignedTransaction,
-        observer_config: &EvmObserverConfig,
+        observer_config: EvmObserverConfig,
     ) -> Result<
         MineBlockResultAndStateWithMetadata<
             <ChainSpecT as GenesisBlockFactory>::LocalBlock,
@@ -3858,7 +3858,7 @@ mod tests {
                         cfg_env,
                         transaction,
                         &custom_precompiles,
-                        &observer_config,
+                        observer_config,
                     )
                 })?;
 

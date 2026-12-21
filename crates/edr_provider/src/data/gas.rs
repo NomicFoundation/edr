@@ -132,7 +132,7 @@ impl<'a, ChainSpecT: ChainSpec + ProtocolHardforkChainSpec + BlockEnvChainSpec>
 fn run_with_gas_limit<ChainSpecT: ProviderChainSpec<SignedTransaction: TransactionMut>>(
     context: &GasCallContext<'_, ChainSpecT>,
     gas_limit: u64,
-    observer_config: &EvmObserverConfig,
+    observer_config: EvmObserverConfig,
 ) -> Result<ObservedExecution<ChainSpecT::HaltReason>, ProviderErrorForChainSpec<ChainSpecT>> {
     let mut transaction = context.transaction.clone();
     transaction.set_gas_limit(gas_limit);
@@ -300,7 +300,7 @@ fn measure_gas_with_full_limit<
         context.cfg_env.clone(),
         context.transaction.clone(),
         context.custom_precompiles,
-        observer_config,
+        observer_config.clone(),
     )?;
 
     let initial_gas_or_failure = match execution_result.result {
@@ -352,7 +352,8 @@ fn probe_gas_limit<ChainSpecT: ProviderChainSpec<SignedTransaction: TransactionM
     gas_limit: u64,
     estimation_mode: GasEstimationMode,
 ) -> Result<GasProbe, ProviderErrorForChainSpec<ChainSpecT>> {
-    let observed_limited_execution = run_with_gas_limit(context, gas_limit, observer_config)?;
+    let observed_limited_execution =
+        run_with_gas_limit(context, gas_limit, observer_config.clone())?;
 
     let accepted = estimation_mode.accepts(
         observed_limited_execution.result(),

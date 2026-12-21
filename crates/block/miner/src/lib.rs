@@ -196,7 +196,7 @@ pub fn mine_block<ChainSpecT, BlockchainErrorT>(
     overrides: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     min_gas_price: u128,
     mine_ordering: MineOrdering,
-    observer_config: &EvmObserverConfig,
+    observer_config: EvmObserverConfig,
     custom_precompiles: &HashMap<Address, PrecompileFn>,
 ) -> Result<
     MineBlockResultAndStateWithMetadata<ChainSpecT::LocalBlock, ChainSpecT::HaltReason>,
@@ -225,7 +225,7 @@ where
         block_inputs,
         overrides,
         custom_precompiles,
-        Some(observer_config.clone()),
+        Some(observer_config),
     )?;
 
     let mut pending_transactions = {
@@ -414,7 +414,7 @@ pub fn mine_block_with_single_transaction<
     evm_config: &EvmConfig,
     overrides: HeaderOverrides<ChainSpecT::ProtocolHardfork>,
     min_gas_price: u128,
-    observer_config: &EvmObserverConfig,
+    observer_config: EvmObserverConfig,
     custom_precompiles: &HashMap<Address, PrecompileFn>,
 ) -> Result<
     MineBlockResultAndStateWithMetadata<ChainSpecT::LocalBlock, ChainSpecT::HaltReason>,
@@ -500,7 +500,7 @@ pub fn mine_block_with_single_transaction<
         BlockInputs::empty(hardfork),
         overrides,
         custom_precompiles,
-        Some(observer_config.clone()),
+        Some(observer_config),
     )?;
 
     block_builder.add_transaction(transaction)?;

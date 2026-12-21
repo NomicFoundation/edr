@@ -74,7 +74,7 @@ pub(super) fn run_call<'call, ChainSpecT, BlockchainT, StateT>(
     mut cfg_env: CfgEnv<ChainSpecT::ProtocolHardfork>,
     transaction: ChainSpecT::SignedTransaction,
     custom_precompiles: &'call HashMap<Address, PrecompileFn>,
-    observer_config: &EvmObserverConfig,
+    observer_config: EvmObserverConfig,
 ) -> Result<ObservedExecution<ChainSpecT::HaltReason>, ProviderErrorForChainSpec<ChainSpecT>>
 where
     BlockchainT: BlockHashByNumber<Error = DynBlockchainError>,
@@ -90,7 +90,7 @@ where
         transaction,
         BlockEnvWithZeroBaseFee { inner: block_env },
         custom_precompiles,
-        observer_config.clone(),
+        observer_config,
     )
     .map_err(|error| match error {
         ObservedExecutionError::Transaction(error) => ProviderError::RunTransaction(error),
