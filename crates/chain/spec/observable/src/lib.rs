@@ -16,7 +16,9 @@ use edr_state_api::State;
 pub trait ObservableEvmChainSpec: ChainSpec + ProtocolHardforkChainSpec {
     /// Runs a transaction without committing the state, observing it and
     /// tracing it with a Geth debug tracer.
-    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    #[allow(clippy::too_many_arguments)]
+    // The result type cannot be meaningfully simplified further
+    #[allow(clippy::type_complexity)]
     fn dry_run_debug_traced<
         BlockT: BlockEnvTrait,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,
@@ -36,6 +38,7 @@ pub trait ObservableEvmChainSpec: ChainSpec + ProtocolHardforkChainSpec {
     >;
 
     /// Runs a transaction without committing the state, observing it.
+    // The result type cannot be meaningfully simplified further
     #[allow(clippy::type_complexity)]
     fn dry_run_observed<
         BlockT: BlockEnvTrait,
