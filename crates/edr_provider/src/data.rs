@@ -53,6 +53,7 @@ use edr_gas_report::{GasReport, GasReportCreationError, SyncOnCollectedGasReport
 use edr_mem_pool::{account_next_nonce, MemPool, OrderedTransaction};
 use edr_observability::{
     DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError, ObservedExecution,
+    SyncCallOverride,
 };
 use edr_precompile::PrecompileFn;
 use edr_primitives::{
@@ -103,7 +104,6 @@ use crate::{
     },
     filter::{bloom_contains_log_filter, filter_logs, Filter, FilterData, LogFilter},
     logger::SyncLogger,
-    mock::SyncCallOverride,
     observability::{evm_observer_config, EvmObservedData, EvmObserverConfig, ObservabilityConfig},
     pending::BlockchainWithPending,
     requests::{hardhat::rpc_types::ForkMetadata, validation::validate_transaction},
@@ -203,7 +203,7 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
             .into_iter()
             .flat_map(|result| {
                 result
-                    .transactions_observed_data
+                    .observed_data
                     .into_iter()
                     .zip(result.transaction_results)
                     .filter_map(|(observed_data, transaction_result)| {
@@ -231,7 +231,7 @@ impl<
             izip!(
                 result.block.transactions().iter(),
                 result.transaction_results.iter(),
-                result.transactions_observed_data.iter()
+                result.observed_data.iter()
             )
             .find_map(|(transaction, exec_result, trace)| {
                 if *transaction.transaction_hash() == self.transaction_hash {
@@ -1633,7 +1633,7 @@ where
         Ok(MineBlockResultWithMetadata::new(
             block_and_total_difficulty.block,
             result.precompile_addresses,
-            result.transactions_observed_data,
+            result.observed_data,
             result.block_and_state.transaction_results,
         ))
     }
@@ -1693,18 +1693,18 @@ where
             let mut contract_decoder = self.contract_decoder.write();
 
             let mut report = GasReport::default();
-            for (transaction, execution_result, inspector_data) in izip!(
+            for (transaction, execution_result, observed_data) in izip!(
                 result.block_and_state.block.transactions().iter(),
                 result.block_and_state.transaction_results.iter(),
-                result.transactions_observed_data.iter()
+                result.observed_data.iter()
             ) {
                 match report.add(
                     &mut contract_decoder,
                     execution_result,
                     transaction.kind(),
                     transaction.data().clone(),
-                    inspector_data.execution_trace.as_call_trace_arena(),
-                    &inspector_data.address_to_executed_code,
+                    observed_data.execution_trace.as_call_trace_arena(),
+                    &observed_data.address_to_executed_code,
                 ) {
                     Ok(()) => (),
                     Err(GasReportCreationError::MissingCode { address }) =>
@@ -3341,10 +3341,98 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{
-        console_log::tests::{deploy_console_log_contract, ConsoleLogTransaction},
-        test_utils::{create_test_config, one_ether, ProviderTestFixture},
-    };
+    use crate::test_utils::{create_test_config, one_ether, ProviderTestFixture};
+
+    /// A call to a deployed contract whose `f()` does `console.log("hello")`.
+    struct ConsoleLogTransaction {
+        transaction: TransactionRequestAndSender<edr_chain_l1::L1TransactionRequest>,
+        expected_call_data: Bytes,
+    }
+
+    /// Deploys a contract whose `f()` logs `"hello"` and returns an unsent call
+    /// to it.
+    fn deploy_console_log_contract<TimerT: Clone + TimeSinceEpoch>(
+        provider_data: &mut ProviderData<L1ChainSpec, TimerT>,
+    ) -> anyhow::Result<ConsoleLogTransaction> {
+        // Compiled with solc 0.8.17, without optimizations
+        /*
+        // SPDX-License-Identifier: MIT
+        pragma solidity ^0.8.0;
+
+        import "hardhat/console.sol";
+
+        contract Foo {
+          function f() public pure {
+            console.log("hello");
+          }
+        }
+        */
+        let byte_code = hex::decode(
+            "608060405234801561001057600080fd5b5061027a806100206000396000f3fe608060405234801561001057600080fd5b506004361061002b5760003560e01c806326121ff014610030575b600080fd5b61003861003a565b005b6100786040518060400160405280600581526020017f68656c6c6f00000000000000000000000000000000000000000000000000000081525061007a565b565b6101108160405160240161008e91906101f3565b6040516020818303038152906040527f41304fac000000000000000000000000000000000000000000000000000000007bffffffffffffffffffffffffffffffffffffffffffffffffffffffff19166020820180517bffffffffffffffffffffffffffffffffffffffffffffffffffffffff8381831617835250505050610113565b50565b61012a8161012261012d61014e565b63ffffffff16565b50565b60006a636f6e736f6c652e6c6f679050600080835160208501845afa505050565b610159819050919050565b610161610215565b565b600081519050919050565b600082825260208201905092915050565b60005b8381101561019d578082015181840152602081019050610182565b60008484015250505050565b6000601f19601f8301169050919050565b60006101c582610163565b6101cf818561016e565b93506101df81856020860161017f565b6101e8816101a9565b840191505092915050565b6000602082019050818103600083015261020d81846101ba565b905092915050565b7f4e487b7100000000000000000000000000000000000000000000000000000000600052605160045260246000fdfea26469706673582212201e965281cb15cf946ada70867e2acb07debad82404e574500944a7b3e0b799ac64736f6c63430008110033",
+        )?;
+
+        let deploy_tx =
+            edr_chain_l1::L1TransactionRequest::Eip1559(edr_chain_l1::request::Eip1559 {
+                kind: TxKind::Create,
+                gas_limit: 10_000_000,
+                value: U256::ZERO,
+                input: byte_code.into(),
+                nonce: 0,
+                max_priority_fee_per_gas: 42_000_000_000_u128,
+                chain_id: provider_data.chain_id(),
+                max_fee_per_gas: 42_000_000_000_u128,
+                access_list: vec![],
+            });
+
+        let sender = *provider_data
+            .accounts()
+            .next()
+            .context("should have accounts")?;
+
+        let signed_transaction =
+            provider_data.sign_transaction_request(TransactionRequestAndSender {
+                request: deploy_tx,
+                sender,
+            })?;
+
+        let deploy_tx_hash = provider_data
+            .send_transaction(signed_transaction)?
+            .transaction_hash;
+
+        let deploy_receipt = provider_data
+            .transaction_receipt(&deploy_tx_hash)?
+            .context("deploy receipt should exist")?;
+        let contract_address = deploy_receipt
+            .contract_address
+            .context("contract address should exist")?;
+
+        // Call f()
+        let call_data = hex::decode("26121ff0")?;
+
+        // Expected call data for `console.log("hello")`
+        let expected_call_data = hex::decode("41304fac0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000568656c6c6f000000000000000000000000000000000000000000000000000000")?.into();
+
+        let transaction_request =
+            edr_chain_l1::L1TransactionRequest::Eip1559(edr_chain_l1::request::Eip1559 {
+                kind: TxKind::Call(contract_address),
+                gas_limit: 10_000_000,
+                value: U256::ZERO,
+                input: call_data.into(),
+                nonce: 1,
+                max_priority_fee_per_gas: 42_000_000_000_u128,
+                chain_id: provider_data.chain_id(),
+                max_fee_per_gas: 42_000_000_000_u128,
+                access_list: vec![],
+            });
+
+        Ok(ConsoleLogTransaction {
+            transaction: TransactionRequestAndSender {
+                request: transaction_request,
+                sender,
+            },
+            expected_call_data,
+        })
+    }
 
     /// Every call signals a restart, including one that sets the configuration
     /// that is already in place.
@@ -3633,9 +3721,9 @@ mod tests {
             },
         )?;
 
-        assert_eq!(result.transactions_observed_data.len(), 1);
+        assert_eq!(result.observed_data.len(), 1);
         let console_log_inputs = result
-            .transactions_observed_data
+            .observed_data
             .into_iter()
             .next()
             .expect("There should be a transaction")

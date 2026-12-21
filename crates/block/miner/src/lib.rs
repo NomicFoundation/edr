@@ -99,7 +99,7 @@ pub struct MineBlockResultWithMetadata<BlockT, HaltReasonT: HaltReasonTrait, Sig
     /// The set of precompile addresses that were available during execution.
     pub precompile_addresses: HashSet<Address>,
     /// What was observed for each transaction, in block order.
-    pub transactions_observed_data: Vec<EvmObservedData>,
+    pub observed_data: Vec<EvmObservedData>,
     /// Transaction results
     pub transaction_results: Vec<ExecutionResult<HaltReasonT>>,
     phantom: PhantomData<SignedTransactionT>,
@@ -112,13 +112,13 @@ impl<BlockT, HaltReasonT: HaltReasonTrait, SignedTransactionT>
     pub fn new(
         block: BlockT,
         precompile_addresses: HashSet<Address>,
-        transactions_observed_data: Vec<EvmObservedData>,
+        observed_data: Vec<EvmObservedData>,
         transaction_results: Vec<ExecutionResult<HaltReasonT>>,
     ) -> Self {
         Self {
             block,
             precompile_addresses,
-            transactions_observed_data,
+            observed_data,
             transaction_results,
             phantom: PhantomData,
         }
@@ -147,7 +147,7 @@ pub struct MineBlockResultAndStateWithMetadata<BlockT, HaltReasonT: HaltReasonTr
     /// The set of precompile addresses that were available during execution.
     pub precompile_addresses: HashSet<Address>,
     /// What was observed for each transaction, in block order.
-    pub transactions_observed_data: Vec<EvmObservedData>,
+    pub observed_data: Vec<EvmObservedData>,
 }
 
 impl<BlockT, HaltReasonT: HaltReasonTrait>
@@ -157,12 +157,12 @@ impl<BlockT, HaltReasonT: HaltReasonTrait>
     fn from_observed_block(
         block_and_state: BuiltBlockAndStateWithMetadata<BlockT, HaltReasonT>,
     ) -> Self {
-        let transactions_observed_data = block_and_state
-            .transactions_observed_data
+        let observed_data = block_and_state
+            .observed_data
             .expect("the block builder was created with an observer");
 
         debug_assert_eq!(
-            transactions_observed_data.len(),
+            observed_data.len(),
             block_and_state.block_and_state.transaction_results.len(),
             "one observed data entry per transaction in the block"
         );
@@ -170,7 +170,7 @@ impl<BlockT, HaltReasonT: HaltReasonTrait>
         Self {
             block_and_state: block_and_state.block_and_state,
             precompile_addresses: block_and_state.precompile_addresses,
-            transactions_observed_data,
+            observed_data,
         }
     }
 }

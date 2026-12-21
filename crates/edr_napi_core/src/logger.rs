@@ -451,7 +451,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
                     izip!(
                         result.block.transactions(),
                         result.transaction_results.iter(),
-                        result.transactions_observed_data.iter(),
+                        result.observed_data.iter(),
                     )
                     .find(|(block_transaction, _, _)| {
                         *block_transaction.transaction_hash() == *transaction.transaction_hash()
@@ -564,7 +564,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let MineBlockResultWithMetadata {
             block,
             precompile_addresses,
-            transactions_observed_data,
+            observed_data,
             transaction_results,
             ..
         } = result;
@@ -573,7 +573,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let num_transactions = transactions.len();
 
         debug_assert_eq!(num_transactions, transaction_results.len());
-        debug_assert_eq!(num_transactions, transactions_observed_data.len());
+        debug_assert_eq!(num_transactions, observed_data.len());
 
         let block_header = block.block_header();
 
@@ -583,18 +583,18 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
             logger.indented(|logger| {
                 logger.log_base_fee(block_header.base_fee_per_gas.as_ref());
 
-                for (idx, transaction, result, observed_data) in izip!(
+                for (idx, transaction, result, transaction_observed_data) in izip!(
                     0..num_transactions,
                     transactions,
                     transaction_results,
-                    transactions_observed_data
+                    observed_data
                 ) {
                     let should_highlight_hash =
                         *transaction.transaction_hash() == *transaction_hash_to_highlight;
                     logger.log_block_transaction(
                         transaction,
                         result,
-                        observed_data,
+                        transaction_observed_data,
                         precompile_addresses,
                         should_highlight_hash,
                     )?;
@@ -852,7 +852,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let MineBlockResultWithMetadata {
             block,
             precompile_addresses,
-            transactions_observed_data,
+            observed_data,
             transaction_results,
             ..
         } = result;
@@ -861,7 +861,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let num_transactions = transactions.len();
 
         debug_assert_eq!(num_transactions, transaction_results.len());
-        debug_assert_eq!(num_transactions, transactions_observed_data.len());
+        debug_assert_eq!(num_transactions, observed_data.len());
 
         let block_header = block.block_header();
 
@@ -871,16 +871,16 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
             logger.indented(|logger| {
                 logger.log_base_fee(block_header.base_fee_per_gas.as_ref());
 
-                for (idx, transaction, result, observed_data) in izip!(
+                for (idx, transaction, result, transaction_observed_data) in izip!(
                     0..num_transactions,
                     transactions,
                     transaction_results,
-                    transactions_observed_data
+                    observed_data
                 ) {
                     logger.log_block_transaction(
                         transaction,
                         result,
-                        observed_data,
+                        transaction_observed_data,
                         precompile_addresses,
                         false,
                     )?;
@@ -901,7 +901,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
             block,
             transaction_results,
             precompile_addresses,
-            transactions_observed_data,
+            observed_data,
             ..
         } = result;
 
@@ -909,7 +909,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         let num_transactions = transactions.len();
 
         debug_assert_eq!(num_transactions, transaction_results.len());
-        debug_assert_eq!(num_transactions, transactions_observed_data.len());
+        debug_assert_eq!(num_transactions, observed_data.len());
 
         self.indented(|logger| {
             if transactions.is_empty() {
@@ -923,16 +923,16 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
                     logger.indented(|logger| {
                         logger.log_base_fee(block.block_header().base_fee_per_gas.as_ref());
 
-                        for (idx, transaction, result, observed_data) in izip!(
+                        for (idx, transaction, result, transaction_observed_data) in izip!(
                             0..num_transactions,
                             transactions,
                             transaction_results,
-                            transactions_observed_data
+                            observed_data
                         ) {
                             logger.log_block_transaction(
                                 transaction,
                                 result,
-                                observed_data,
+                                transaction_observed_data,
                                 precompile_addresses,
                                 false,
                             )?;
@@ -1015,7 +1015,7 @@ impl<ChainSpecT: ProviderSpec<TimerT>, TimerT: Clone + TimeSinceEpoch>
         transaction: &ChainSpecT::SignedTransaction,
     ) -> Result<(), LoggerError> {
         let observed_data = result
-            .transactions_observed_data
+            .observed_data
             .first()
             .expect("A transaction exists, so the observed data must exist as well.");
 

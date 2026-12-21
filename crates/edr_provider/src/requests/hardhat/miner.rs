@@ -30,7 +30,7 @@ pub fn handle_mine<
         .into_iter()
         .flat_map(|result| {
             result
-                .transactions_observed_data
+                .observed_data
                 .into_iter()
                 .zip(result.transaction_results)
                 .filter_map(|(observed_data, transaction_result)| {

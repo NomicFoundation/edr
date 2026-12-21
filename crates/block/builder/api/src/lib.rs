@@ -140,7 +140,7 @@ pub struct BuiltBlockAndStateWithMetadata<BlockT, HaltReasonT: HaltReasonTrait> 
     pub precompile_addresses: HashSet<Address>,
     /// What was observed for each transaction, in block order. `None` if the
     /// builder was created without an observer.
-    pub transactions_observed_data: Option<Vec<EvmObservedData>>,
+    pub observed_data: Option<Vec<EvmObservedData>>,
 }
 
 /// A trait for building blocks.

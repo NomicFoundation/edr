@@ -21,7 +21,7 @@ use edr_chain_spec_evm::{
     Database, Evm, EvmChainSpec, ExecuteEvm as _, ExecutionResultAndState, InspectEvm as _,
     InterpreterResult, LocalContext, PrecompileProvider, TransactionError,
 };
-use edr_chain_spec_observable::ObservableChainSpec;
+use edr_chain_spec_observable::ObservableEvmChainSpec;
 use edr_chain_spec_provider::ProviderChainSpec;
 use edr_chain_spec_receipt::ReceiptChainSpec;
 use edr_chain_spec_rpc::{RpcBlockChainSpec, RpcChainSpec};
@@ -223,7 +223,7 @@ impl EvmChainSpec for OpChainSpec {
     }
 }
 
-impl ObservableChainSpec for OpChainSpec {
+impl ObservableEvmChainSpec for OpChainSpec {
     fn dry_run_debug_traced<
         BlockT: BlockEnvTrait,
         BlockchainT: BlockHashByNumber<Error: 'static + std::error::Error + Send + Sync>,

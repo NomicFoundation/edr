@@ -6,7 +6,7 @@ use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
 use edr_chain_spec::{ChainSpec, EvmSpecId, ExecutableTransaction as _, TransactionValidation};
 use edr_chain_spec_block::BlockChainSpec;
 use edr_chain_spec_evm::{BlockEnvTrait as _, CfgEnv, DatabaseComponentError, TransactionError};
-use edr_chain_spec_observable::ObservableChainSpec;
+use edr_chain_spec_observable::ObservableEvmChainSpec;
 use edr_evm::run;
 use edr_observability::{
     DebugTraceContext, DebugTraceRequest, DebugTracedExecution, DebugTracedExecutionError,
@@ -26,7 +26,7 @@ use crate::{
 #[allow(clippy::too_many_arguments)]
 pub fn debug_trace_transaction<
     'header,
-    ChainSpecT: BlockChainSpec<SignedTransaction: Clone> + ObservableChainSpec,
+    ChainSpecT: BlockChainSpec<SignedTransaction: Clone> + ObservableEvmChainSpec,
 >(
     blockchain: &dyn BlockHashByNumber<Error = DynBlockchainError>,
     // Take ownership of the state so that we can apply throw-away modifications on it

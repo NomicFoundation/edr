@@ -4,14 +4,12 @@
 
 /// Types for configuring the provider.
 pub mod config;
-mod console_log;
 mod data;
 mod debug_trace;
 mod error;
 mod event_loop;
 mod filter;
 mod logger;
-mod mock;
 /// Types for runtime observability.
 pub mod observability;
 mod pending;
@@ -32,6 +30,7 @@ mod utils;
 use core::fmt::Debug;
 
 pub use edr_block_miner::{MineBlockResultWithMetadata, MineBlockResultWithMetadataForChainSpec};
+pub use edr_observability::{CallOverrideResult, SyncCallOverride};
 use edr_primitives::HashSet;
 use edr_solidity::recorded_trace_arena::RecordedTraceArena;
 use lazy_static::lazy_static;
@@ -45,7 +44,6 @@ pub use self::{
         TransactionFailure, TransactionFailureReason,
     },
     logger::{Logger, NoopLogger, SyncLogger},
-    mock::{CallOverrideResult, SyncCallOverride},
     provider::Provider,
     requests::{
         eth::calculate_eip1559_fee_parameters, hardhat::rpc_types as hardhat_rpc_types,

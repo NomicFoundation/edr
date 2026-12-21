@@ -13,7 +13,7 @@ use edr_state_api::State;
 
 /// Runs a transaction in a chain's EVM, observed as described by an
 /// [`EvmObserverConfig`].
-pub trait ObservableChainSpec: ChainSpec + ProtocolHardforkChainSpec {
+pub trait ObservableEvmChainSpec: ChainSpec + ProtocolHardforkChainSpec {
     /// Runs a transaction without committing the state, observing it and
     /// tracing it with a Geth debug tracer.
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]

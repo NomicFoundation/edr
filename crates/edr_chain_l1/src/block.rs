@@ -22,7 +22,7 @@ use edr_chain_spec_evm::{
     config::EvmConfig, ContextForChainSpec, DatabaseComponentError, EvmChainSpec,
     ExecutionResultAndState, TransactionError,
 };
-use edr_chain_spec_observable::ObservableChainSpec;
+use edr_chain_spec_observable::ObservableEvmChainSpec;
 use edr_chain_spec_receipt::ReceiptConstructor;
 use edr_evm::dry_run;
 use edr_observability::{EvmObservedData, EvmObserverConfig, ObservedExecution};
@@ -89,7 +89,7 @@ pub struct EthBlockBuilder<
     // creation should be deterministic.
     precompile_addresses: HashSet<Address>,
     observer_config: Option<EvmObserverConfig>,
-    transactions_observed_data: Option<Vec<EvmObservedData>>,
+    observed_data: Option<Vec<EvmObservedData>>,
     _phantom: PhantomData<fn() -> (EvmChainSpecT, ExecutionReceiptBuilderT)>,
     // Net cumulative gas used (after refunds), tracked separately because from Amsterdam
     // (EIP-7778) the header's `gas_used` is gross (before refunds).
@@ -405,7 +405,7 @@ impl<
             withdrawals: inputs.withdrawals,
             custom_precompiles,
             precompile_addresses,
-            transactions_observed_data: observer_config.as_ref().map(|_| Vec::new()),
+            observed_data: observer_config.as_ref().map(|_| Vec::new()),
             observer_config,
             _phantom: PhantomData,
             cumulative_gas_used: 0,
@@ -426,7 +426,7 @@ impl<
         >,
     >
     where
-        ChainSpecT: ObservableChainSpec,
+        ChainSpecT: ObservableEvmChainSpec,
     {
         self.validate_transaction(&transaction)?;
 
@@ -479,9 +479,7 @@ impl<
             execution.into_result_and_state(),
         );
 
-        if let (Some(observed_data), Some(observed)) =
-            (self.transactions_observed_data.as_mut(), observed)
-        {
+        if let (Some(observed_data), Some(observed)) = (self.observed_data.as_mut(), observed) {
             observed_data.push(observed);
         }
 
@@ -729,7 +727,7 @@ impl<
                 transaction_results: self.transaction_results,
             },
             precompile_addresses: self.precompile_addresses,
-            transactions_observed_data: self.transactions_observed_data,
+            observed_data: self.observed_data,
         })
     }
 }
@@ -780,7 +778,7 @@ impl<
         // type. `GenericChainSpec` shares it, as it reuses `L1Hardfork`.
         ChainSpecT: BlockChainSpec<ProtocolHardfork = Hardfork>
             + BlockEnvChainSpec
-            + ObservableChainSpec
+            + ObservableEvmChainSpec
             + EvmChainSpec<
                 Context: Default,
                 SignedTransaction: Clone + ExecutableTransaction + alloy_rlp::Encodable,
