@@ -93,10 +93,7 @@ fn fake_transaction_request() -> TransactionRequest {
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn call_unsupported() -> anyhow::Result<()> {
-    let request = fake_call_request();
-
+fn new_shanghai_provider() -> anyhow::Result<Provider<L1ChainSpec>> {
     let logger = Box::new(NoopLogger::<L1ChainSpec>::default());
     let subscriber = Box::new(|_event| {});
     let mut config = create_test_config();
@@ -110,6 +107,36 @@ async fn call_unsupported() -> anyhow::Result<()> {
         Arc::new(RwLock::<ContractDecoder>::default()),
         CurrentTime,
     )?;
+
+    Ok(provider)
+}
+
+const BLOBS_FIELD: &str = "blobs";
+
+/// A call request as it arrives over JSON-RPC, with `blob_field` as its only
+/// EIP-4844 field.
+fn call_request_with_blob_field(blob_field: &str) -> anyhow::Result<L1CallRequest> {
+    let request = fake_call_request();
+    let blob_value = match blob_field {
+        BLOBS_FIELD => serde_json::to_value(request.blobs)?,
+        _ => anyhow::bail!("unknown blob field: {blob_field}"),
+    };
+
+    let request = serde_json::from_value(serde_json::json!({
+        "from": request.from,
+        "to": request.to,
+        blob_field: blob_value,
+    }))?;
+
+    Ok(request)
+}
+
+/// Requirement: `request-validation.eip4844-call-request`
+#[tokio::test(flavor = "multi_thread")]
+async fn call_unsupported() -> anyhow::Result<()> {
+    let request = fake_call_request();
+
+    let provider = new_shanghai_provider()?;
 
     let error = provider
         .handle_request(ProviderRequest::with_single(MethodInvocation::Call(
@@ -125,27 +152,58 @@ async fn call_unsupported() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Requirement: `request-validation.eip4844-call-request`
 #[tokio::test(flavor = "multi_thread")]
 async fn estimate_gas_unsupported() -> anyhow::Result<()> {
     let request = fake_call_request();
 
-    let logger = Box::new(NoopLogger::<L1ChainSpec>::default());
-    let subscriber = Box::new(|_event| {});
-    let mut config = create_test_config();
-    config.hardfork = edr_chain_l1::Hardfork::Shanghai;
-
-    let provider = Provider::new(
-        runtime::Handle::current(),
-        logger,
-        subscriber,
-        config,
-        Arc::new(RwLock::<ContractDecoder>::default()),
-        CurrentTime,
-    )?;
+    let provider = new_shanghai_provider()?;
 
     let error = provider
         .handle_request(ProviderRequest::with_single(MethodInvocation::EstimateGas(
             request, None,
+        )))
+        .expect_err("Must return an error");
+
+    assert!(matches!(
+        error,
+        ProviderError::Eip4844CallRequestUnsupported
+    ));
+
+    Ok(())
+}
+
+/// Requirement: `request-validation.eip4844-call-request`
+#[tokio::test(flavor = "multi_thread")]
+async fn debug_trace_call_unsupported() -> anyhow::Result<()> {
+    let request = fake_call_request();
+
+    let provider = new_shanghai_provider()?;
+
+    let error = provider
+        .handle_request(ProviderRequest::with_single(
+            MethodInvocation::DebugTraceCall(request, None, None),
+        ))
+        .expect_err("Must return an error");
+
+    assert!(matches!(
+        error,
+        ProviderError::Eip4844CallRequestUnsupported
+    ));
+
+    Ok(())
+}
+
+/// Requirement: `request-validation.eip4844-call-request`
+#[tokio::test(flavor = "multi_thread")]
+async fn call_with_only_blobs_unsupported() -> anyhow::Result<()> {
+    let request = call_request_with_blob_field(BLOBS_FIELD)?;
+
+    let provider = new_shanghai_provider()?;
+
+    let error = provider
+        .handle_request(ProviderRequest::with_single(MethodInvocation::Call(
+            request, None, None,
         )))
         .expect_err("Must return an error");
 

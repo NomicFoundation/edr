@@ -24,3 +24,10 @@ From Prague (EIP-7623), a request MUST fail with an error when the transaction's
 A request MUST fail with an error when the transaction is a contract creation without data. This is an additional requirement added on top of the Ethereum protocol to match [geth's behavior](https://github.com/ethereum/go-ethereum/blob/e75934e8178cf0f1d16b3713b59b6b324eb2e728/internal/ethapi/transaction_args.go#L138-L140).
 
 - **Applies to:** `eth_call`, `eth_estimateGas`, `debug_traceCall`, `eth_sendTransaction`, `eth_sendRawTransaction`; all chains
+
+## request-validation.eip4844-call-request
+
+A call request that sets `blobs` MUST fail with an error.
+
+- **Applies to:** `eth_call`, `eth_estimateGas`, `debug_traceCall`; all chains
+- **Rationale:** EDR doesn't simulate EIP-4844 transactions, as they serve rollups that post blobs and not contract or dapp development. Running the call without its blobs would return a wrong result.
