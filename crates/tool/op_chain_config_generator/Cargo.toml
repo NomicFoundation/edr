@@ -7,7 +7,7 @@ edition.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 edr_op.workspace = true
-git2 = { version = "0.21.0", default-features = false, features = ["https"] }
+git2 = { version = "0.22.0", default-features = false, features = ["https"] }
 itertools.workspace = true
 log.workspace = true
 serde.workspace = true
