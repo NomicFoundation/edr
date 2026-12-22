@@ -37,9 +37,14 @@ jobs:
       fail-fast: false
       matrix:
         settings:
-          - host: macos-15-intel
+          # Cross-compiled on the arm64 runner. On macos-15-intel the
+          # setup-rust-toolchain action's `brew install bash` builds from
+          # source (Homebrew dropped Intel bottles) and depends on
+          # ftp.gnu.org downloads that intermittently time out. The x86_64
+          # binary is still tested natively on macos-15-intel below.
+          - host: macos-15
             target: x86_64-apple-darwin
-            build: pnpm run build --strip
+            build: pnpm run build --strip --target x86_64-apple-darwin
 
           - host: macos-15
             target: aarch64-apple-darwin
