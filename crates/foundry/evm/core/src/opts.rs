@@ -18,6 +18,11 @@ use url::Url;
 use super::fork::{environment, provider::ProviderBuilder};
 use crate::{evm_context::BlockEnvMut, fork::configure_env};
 
+/// The gas limit Solidity tests run with when the hardfork imposes no bound on
+/// `tx.gas`. Tests intentionally use a very large limit so they never run out
+/// of gas.
+pub const MAX_TEST_TRANSACTION_GAS_LIMIT: u64 = i64::MAX as u64;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EvmOpts<HardforkT> {
     /// The EVM environment configuration.
@@ -202,7 +207,26 @@ where
 
     /// Returns the gas limit to use
     pub fn gas_limit(&self) -> u64 {
-        self.env.block_gas_limit.unwrap_or(self.env.gas_limit)
+        self.gas_limit_for_hardfork(self.spec.clone())
+    }
+
+    /// Returns the gas limit to use on the given hardfork: the configured
+    /// block gas limit, else the configured gas limit, else the most gas a
+    /// transaction may carry on the hardfork under the configured transaction
+    /// gas cap.
+    pub fn gas_limit_for_hardfork(&self, hardfork: HardforkT) -> u64 {
+        self.env
+            .block_gas_limit
+            .or(self.env.gas_limit)
+            .unwrap_or_else(|| {
+                let bounds = match self.transaction_execution_gas_bound {
+                    Some(cap) => TransactionGasBounds::custom(hardfork, cap),
+                    None => TransactionGasBounds::disabled(hardfork),
+                };
+                bounds
+                    .total_transaction_gas
+                    .unwrap_or(MAX_TEST_TRANSACTION_GAS_LIMIT)
+            })
     }
 
     /// Returns the configured chain id, which will be
@@ -265,9 +289,14 @@ where
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Env {
-    /// The block gas limit.
-    #[serde(deserialize_with = "string_or_number")]
-    pub gas_limit: u64,
+    /// The gas limit of test transactions. `None` derives it from the
+    /// hardfork, see [`EvmOpts::gas_limit_for_hardfork`].
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "string_or_number_opt"
+    )]
+    pub gas_limit: Option<u64>,
 
     /// The `CHAINID` opcode value.
     pub chain_id: Option<u64>,
@@ -409,17 +438,6 @@ impl From<TxEnvOpts> for OpTransaction<TxEnv> {
 enum Gas {
     Number(u64),
     Text(String),
-}
-
-fn string_or_number<'de, D>(deserializer: D) -> Result<u64, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    use serde::de::Error;
-    match Gas::deserialize(deserializer)? {
-        Gas::Number(num) => Ok(num),
-        Gas::Text(s) => s.parse().map_err(D::Error::custom),
-    }
 }
 
 fn string_or_number_opt<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>

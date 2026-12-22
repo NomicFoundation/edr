@@ -37,7 +37,7 @@ use edr_solidity_tests::{
     multi_runner::{TestContract, TestContracts},
     revm::context::{BlockEnv, TxEnv},
     CollectStackTraces, MultiContractRunner, SolidityTestRunnerConfig,
-    SolidityTestRunnerConfigError, TestSourcePaths, MAX_TEST_TRANSACTION_GAS_LIMIT,
+    SolidityTestRunnerConfigError, TestSourcePaths,
 };
 use edr_test_utils::{env::json_rpc_url_provider, new_fd_lock};
 use foundry_cheatcodes::{ExecutionContextConfig, FsPermissions, RpcEndpointUrl, RpcEndpoints};
@@ -150,12 +150,6 @@ impl ForgeTestProfile {
         let transaction_gas_bounds = TransactionGasBounds::for_hardfork(hardfork);
         EvmOpts {
             env: Env {
-                // Solidity tests want as much gas as possible, so the default gas
-                // limit is the most a transaction may carry on the hardfork, or the
-                // maximum.
-                gas_limit: transaction_gas_bounds
-                    .total_transaction_gas
-                    .unwrap_or(MAX_TEST_TRANSACTION_GAS_LIMIT),
                 chain_id: None,
                 tx_origin: CALLER,
                 block_number: U256::from(1),
@@ -1089,6 +1083,12 @@ fn get_compiled(project: &Project) -> ProjectCompileOutput {
 /// Default data for the tests group.
 pub static TEST_DATA_DEFAULT: Lazy<L1ForgeTestData> = Lazy::new(|| {
     ForgeTestData::new(ForgeTestProfile::Default, edr_chain_l1::Hardfork::Prague)
+        .expect("linking ok")
+});
+
+/// Default data for tests requiring the Amsterdam hardfork.
+pub static TEST_DATA_AMSTERDAM: Lazy<L1ForgeTestData> = Lazy::new(|| {
+    ForgeTestData::new(ForgeTestProfile::Default, edr_chain_l1::Hardfork::Amsterdam)
         .expect("linking ok")
 });
 

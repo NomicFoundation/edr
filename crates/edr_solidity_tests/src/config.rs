@@ -327,25 +327,15 @@ impl<HardforkT: HardforkTr> SolidityTestRunnerConfig<HardforkT> {
     }
 }
 
-/// The gas limit Solidity tests run with when the hardfork imposes no bound on
-/// `tx.gas`. Tests intentionally use a very large limit so they never run out
-/// of gas.
-pub const MAX_TEST_TRANSACTION_GAS_LIMIT: u64 = i64::MAX as u64;
-
 impl<HardforkT: HardforkTr> SolidityTestRunnerConfig<HardforkT> {
     /// The default evm options for the Solidity test runner.
     pub fn default_evm_opts() -> EvmOpts<HardforkT> {
         let spec = HardforkT::default();
         let transaction_gas_bounds = TransactionGasBounds::for_hardfork(spec);
-        // Solidity tests want as much gas as possible, so the default gas limit
-        // is the most a transaction may carry on the hardfork, or the maximum.
-        let gas_limit = transaction_gas_bounds
-            .total_transaction_gas
-            .unwrap_or(MAX_TEST_TRANSACTION_GAS_LIMIT);
 
         EvmOpts {
             env: EvmEnv {
-                gas_limit,
+                gas_limit: None,
                 chain_id: Some(31337),
                 gas_price: Some(0),
                 block_base_fee_per_gas: 0,
