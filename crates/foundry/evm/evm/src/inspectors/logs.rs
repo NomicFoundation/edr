@@ -40,7 +40,10 @@ impl LogCollector {
                 result: InterpreterResult {
                     result,
                     output,
-                    gas: Gas::new(inputs.gas_limit),
+                    gas: Gas::new_with_regular_gas_and_reservoir(
+                        inputs.gas_limit,
+                        inputs.reservoir,
+                    ),
                 },
                 memory_offset: inputs.return_memory_offset.clone(),
                 charged_new_account_state_gas: inputs.charged_new_account_state_gas,
