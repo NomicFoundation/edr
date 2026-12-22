@@ -37,9 +37,12 @@ jobs:
       fail-fast: false
       matrix:
         settings:
-          - host: macos-15-intel
+          # Cross-compiled because on macos-15-intel, Homebrew builds bash and
+          # its dependencies from source, which flakes on ftp.gnu.org. Tested
+          # natively on Intel below.
+          - host: macos-15
             target: x86_64-apple-darwin
-            build: pnpm run build --strip
+            build: pnpm run build --strip --target x86_64-apple-darwin
 
           - host: macos-15
             target: aarch64-apple-darwin
