@@ -220,8 +220,10 @@ pub async fn run_full_block<
 
     let evm_config = EvmConfig {
         chain_id: prior_blockchain.chain_id(),
+        disable_balance_check: false,
         disable_block_gas_limit: false,
         disable_eip3607: true,
+        disable_nonce_check: false,
         limit_contract_code_size: None,
         transaction_execution_gas_bound: None,
     };
@@ -525,8 +527,10 @@ pub async fn assert_replay_header<
 
     let evm_config = EvmConfig {
         chain_id: prior_blockchain.chain_id(),
+        disable_balance_check: false,
         disable_block_gas_limit: false,
         disable_eip3607: true,
+        disable_nonce_check: false,
         limit_contract_code_size: None,
         transaction_execution_gas_bound: None,
     };

@@ -48,7 +48,6 @@ use edr_eth::{
     reward_percentile::RewardPercentile,
     BlockSpec, BlockTag, Eip1898BlockSpec,
 };
-use edr_evm::set_guarantees;
 use edr_gas_report::{GasReport, GasReportCreationError, SyncOnCollectedGasReportCallback};
 use edr_mem_pool::{account_next_nonce, MemPool, OrderedTransaction};
 use edr_observability::{
@@ -1467,8 +1466,10 @@ where
     ) -> EvmConfig {
         EvmConfig {
             chain_id,
+            disable_balance_check: false,
             disable_block_gas_limit: self.mem_pool.block_gas_limit().is_none(),
             disable_eip3607: true,
+            disable_nonce_check: false,
             limit_contract_code_size: if self.allow_unlimited_contract_size {
                 Some(usize::MAX)
             } else {
@@ -1487,6 +1488,34 @@ where
         &self,
         block_spec: &BlockSpec,
     ) -> Result<CfgEnv<ChainSpecT::ProtocolHardfork>, ProviderErrorForChainSpec<ChainSpecT>> {
+        let (evm_config, hardfork) = self.evm_config_and_hardfork_at_block_spec(block_spec)?;
+
+        Ok(evm_config.to_cfg_env(hardfork))
+    }
+
+    /// Creates a configuration at the provided `BlockSpec` with the balance,
+    /// nonce and block gas limit checks disabled, as used by `eth_call`,
+    /// `eth_estimateGas` and `debug_traceCall`.
+    fn create_evm_config_with_disabled_checks_at_block_spec(
+        &self,
+        block_spec: &BlockSpec,
+    ) -> Result<CfgEnv<ChainSpecT::ProtocolHardfork>, ProviderErrorForChainSpec<ChainSpecT>> {
+        let (evm_config, hardfork) = self.evm_config_and_hardfork_at_block_spec(block_spec)?;
+        let evm_config = EvmConfig {
+            disable_balance_check: true,
+            disable_block_gas_limit: true,
+            disable_nonce_check: true,
+            ..evm_config
+        };
+
+        Ok(evm_config.to_cfg_env(hardfork))
+    }
+
+    fn evm_config_and_hardfork_at_block_spec(
+        &self,
+        block_spec: &BlockSpec,
+    ) -> Result<(EvmConfig, ChainSpecT::ProtocolHardfork), ProviderErrorForChainSpec<ChainSpecT>>
+    {
         let block_number = self.block_number_by_block_spec(block_spec)?;
 
         if let Some(block_number) = block_number {
@@ -1514,9 +1543,10 @@ where
         let transaction_execution_gas_bound =
             self.transaction_execution_gas_bound_at_hardfork(hardfork.clone());
 
-        Ok(self
-            .create_evm_config(chain_id, transaction_execution_gas_bound)
-            .to_cfg_env(hardfork))
+        Ok((
+            self.create_evm_config(chain_id, transaction_execution_gas_bound),
+            hardfork,
+        ))
     }
 
     /// Retrieves the hardfork at the provided block spec, if it exists.
@@ -1992,7 +2022,7 @@ where
         block_spec: &BlockSpec,
         tracing_options: GethDebugTracingOptions,
     ) -> Result<DebugTraceResultWithCallTraces, ProviderErrorForChainSpec<ChainSpecT>> {
-        let cfg_env = self.create_evm_config_at_block_spec(block_spec)?;
+        let cfg_env = self.create_evm_config_with_disabled_checks_at_block_spec(block_spec)?;
 
         // Disable call overrides for `debug_traceCall`
         let observer_config = EvmObserverConfig {
@@ -2010,9 +2040,6 @@ where
                 cfg_env.spec.clone(),
                 scheduled_blob_params.as_ref(),
             ));
-
-            let mut cfg_env = cfg_env;
-            set_guarantees(&mut cfg_env);
 
             let DebugTracedExecution {
                 observed_execution:
@@ -2482,7 +2509,7 @@ where
             input: Bytes,
         }
 
-        let cfg_env = self.create_evm_config_at_block_spec(block_spec)?;
+        let cfg_env = self.create_evm_config_with_disabled_checks_at_block_spec(block_spec)?;
 
         let custom_precompiles = self.precompile_overrides.clone();
         let observer_config =
@@ -2885,7 +2912,7 @@ where
         transaction: ChainSpecT::SignedTransaction,
         block_spec: &BlockSpec,
     ) -> Result<EstimateGasResult, ProviderErrorForChainSpec<ChainSpecT>> {
-        let cfg_env = self.create_evm_config_at_block_spec(block_spec)?;
+        let cfg_env = self.create_evm_config_with_disabled_checks_at_block_spec(block_spec)?;
         // Minimum gas cost that is required for transaction to be included in
         // the target block, under that block's hardfork
         let spec_id: EvmSpecId = cfg_env.spec.clone().into();
@@ -3833,7 +3860,7 @@ mod tests {
                 ..L1CallRequest::default()
             };
             let transaction = resolve_call_request(data, request, &block_spec, &state_overrides)?;
-            let cfg_env = data.create_evm_config_at_block_spec(&block_spec)?;
+            let cfg_env = data.create_evm_config_with_disabled_checks_at_block_spec(&block_spec)?;
             let observer_config =
                 evm_observer_config(&data.observability, data.contract_decoder.clone());
             let custom_precompiles = data.precompile_overrides.clone();

@@ -3,7 +3,6 @@ use edr_blockchain_api::{r#dyn::DynBlockchainError, BlockHashByNumber};
 use edr_chain_spec::BlobExcessGasAndPrice;
 use edr_chain_spec_evm::{BlockEnvTrait, CfgEnv};
 use edr_chain_spec_provider::ProviderChainSpec;
-use edr_evm::set_guarantees;
 use edr_observability::{ObservedExecution, ObservedExecutionError};
 use edr_precompile::PrecompileFn;
 use edr_primitives::{Address, HashMap, B256, U256};
@@ -71,7 +70,7 @@ pub(super) fn run_call<'call, ChainSpecT, BlockchainT, StateT>(
     blockchain: BlockchainT,
     block_env: ChainSpecT::BlockEnv<'call, BlockHeader>,
     state: StateT,
-    mut cfg_env: CfgEnv<ChainSpecT::ProtocolHardfork>,
+    cfg_env: CfgEnv<ChainSpecT::ProtocolHardfork>,
     transaction: ChainSpecT::SignedTransaction,
     custom_precompiles: &'call HashMap<Address, PrecompileFn>,
     observer_config: EvmObserverConfig,
@@ -81,8 +80,6 @@ where
     ChainSpecT: ProviderChainSpec,
     StateT: State<Error = StateError>,
 {
-    set_guarantees(&mut cfg_env);
-
     ChainSpecT::dry_run_observed(
         &blockchain,
         &state,
