@@ -99,8 +99,9 @@ impl EvmObservedData {
 impl EvmObserver {
     /// Creates a new instance with the provided configuration.
     pub fn new(config: EvmObserverConfig) -> Self {
-        // Traces are always recorded, whatever `include_call_traces` says:
-        // callers also use them, e.g. for stack traces of failed transactions.
+        // Traces are always recorded, whatever `include_call_traces` says.
+        // Stack traces of failed transactions need them, and so does the
+        // internal out-of-gas detection of gas estimation.
         let tracing_inspector = SolidityTracingInspector::new((&config).into());
 
         let code_coverage = config
