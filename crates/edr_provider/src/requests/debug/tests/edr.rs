@@ -124,6 +124,7 @@ fn call_tracer_returns_a_call_frame_with_nested_calls_and_no_struct_logs() -> an
     Ok(())
 }
 
+/// Requirement: `debug_traceCall.js-tracer-rejected`
 #[test]
 fn trace_call_rejects_unknown_tracer_as_js_tracer() -> anyhow::Result<()> {
     let mut fixture = TraceFixture::new(&[])?;

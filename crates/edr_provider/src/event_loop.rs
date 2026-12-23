@@ -15,13 +15,13 @@ use std::{
 use crossbeam_channel::{Receiver, Sender};
 use edr_chain_spec::TransactionValidation;
 use edr_chain_spec_provider::ProviderChainSpec;
+use edr_observability::SyncCallOverride;
 use edr_transaction::{IsEip155, IsEip4844, TransactionMut, TransactionType};
 
 use crate::{
     config::IntervalConfig,
     data::ProviderData,
     error::{ProviderError, ProviderErrorForChainSpec},
-    mock::SyncCallOverride,
     requests::{self, ProviderRequest},
     spec::SyncProviderSpec,
     time::TimeSinceEpoch,

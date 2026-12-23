@@ -20,18 +20,6 @@ pub struct CoverageHitCollector {
 }
 
 impl CoverageHitCollector {
-    /// Flushes the collected coverage hits, replacing the current hits with an
-    /// empty set, and returning the previous hits.
-    ///
-    /// Also resets the previous call output to an empty byte array, which is
-    /// important to ensure that subsequent transactions do not retain return
-    /// data from a prior transaction.
-    pub fn flush(&mut self) -> HashSet<Bytes> {
-        let hits = std::mem::take(&mut self.hits);
-        self.previous_call_output = Bytes::new();
-        hits
-    }
-
     /// Returns the collected coverage hits.
     pub fn into_hits(self) -> HashSet<Bytes> {
         self.hits
