@@ -109,9 +109,9 @@ pub fn dry_run_debug_traced<
     let geth_trace = debug_inspector
         .get_result(
             context.map(|context| TransactionContext {
-                block_hash: context.block_hash,
-                tx_index: context.transaction_index,
-                tx_hash: context.transaction_hash,
+                block_hash: Some(context.block_hash),
+                tx_index: Some(context.transaction_index),
+                tx_hash: Some(context.transaction_hash),
             }),
             &transaction,
             &block,

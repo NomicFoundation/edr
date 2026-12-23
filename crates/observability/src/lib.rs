@@ -31,11 +31,11 @@ pub struct DebugTraceRequest {
 }
 
 /// Position of a traced transaction in its block.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Debug)]
 pub struct DebugTraceContext {
-    pub block_hash: Option<B256>,
-    pub transaction_hash: Option<B256>,
-    pub transaction_index: Option<usize>,
+    pub block_hash: B256,
+    pub transaction_hash: B256,
+    pub transaction_index: usize,
 }
 
 /// The result of an observed execution and what was observed.

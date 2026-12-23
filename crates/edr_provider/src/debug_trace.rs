@@ -57,9 +57,9 @@ pub fn debug_trace_transaction<
             let debug_trace = DebugTraceRequest {
                 options: tracing_options,
                 context: Some(DebugTraceContext {
-                    block_hash: Some(block_hash),
-                    transaction_index: Some(transaction_index),
-                    transaction_hash: Some(*transaction.transaction_hash()),
+                    block_hash,
+                    transaction_index,
+                    transaction_hash: *transaction.transaction_hash(),
                 }),
             };
 
