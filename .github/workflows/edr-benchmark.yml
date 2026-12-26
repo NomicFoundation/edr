@@ -56,7 +56,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: socketdev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+      - uses: socketdev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
         with:
           mode: firewall
       - uses: ./.github/actions/setup-node
@@ -78,7 +78,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: socketdev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+      - uses: socketdev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
         with:
           mode: firewall
       - uses: ./.github/actions/setup-node
@@ -123,7 +123,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: socketdev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+      - uses: socketdev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
         with:
           mode: firewall
       - uses: ./.github/actions/setup-node
