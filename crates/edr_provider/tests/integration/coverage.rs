@@ -16,8 +16,9 @@ use edr_chain_spec::ExecutableTransaction as _;
 use edr_gas_report::GasReport;
 use edr_primitives::{bytes, Address, Bytes, HashSet, B256};
 use edr_provider::{
-    config::ProviderConfig, test_utils::create_test_config, MethodInvocation, Provider,
-    ProviderErrorForChainSpec, ProviderRequest,
+    config::ProviderConfig,
+    test_utils::{create_test_config, mine_block},
+    MethodInvocation, Provider, ProviderErrorForChainSpec, ProviderRequest,
 };
 use edr_rpc_eth::jsonrpc;
 use edr_signer::public_key_to_address;
@@ -25,7 +26,9 @@ use parking_lot::Mutex;
 
 use crate::common::{
     blob::{fake_raw_transaction, fake_transaction},
-    provider::new_provider_from_config,
+    provider::{
+        new_provider_from_config, send_transaction as send_transaction_request, transaction_receipt,
+    },
 };
 
 /// JSON-RPC code of an internal error.
@@ -37,6 +40,11 @@ const INCREMENT_DEPLOYMENT_BYTECODE: &str =
 // > cast calldata 'function incBy(uint)' 1
 const INCREMENT_CALLDATA: Bytes =
     bytes!("0x70119d060000000000000000000000000000000000000000000000000000000000000001");
+
+// > cast calldata 'function incBy(uint)' 0
+// Reverts after the first hit.
+const INCREMENT_BY_ZERO_CALLDATA: Bytes =
+    bytes!("0x70119d060000000000000000000000000000000000000000000000000000000000000000");
 
 #[derive(Default)]
 struct CoverageReporter {
@@ -423,6 +431,71 @@ async fn send_transaction() -> anyhow::Result<()> {
     ))?;
 
     assert_hits(&coverage_reporter.lock());
+
+    Ok(())
+}
+
+/// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
+/// Requirement: `observability.codeCoverage.hits-per-execution`
+#[tokio::test(flavor = "multi_thread")]
+async fn mined_block_reports_each_transaction_in_block_order() -> anyhow::Result<()> {
+    let coverage_reporter = Arc::new(Mutex::<CoverageReporter>::default());
+    let gas_reporter = Arc::new(Mutex::default());
+
+    let Fixture {
+        deployed_address,
+        from,
+        provider,
+    } = provider_with_deployed_test_contract(coverage_reporter.clone(), gas_reporter.clone());
+
+    provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::EvmSetAutomine(false),
+    ))?;
+
+    // Different hits per transaction, to tell their callback calls apart.
+    let transaction_hashes = [INCREMENT_BY_ZERO_CALLDATA, INCREMENT_CALLDATA]
+        .into_iter()
+        .map(|data| {
+            send_transaction_request(
+                &provider,
+                TransactionRequest {
+                    from,
+                    to: Some(deployed_address),
+                    data: Some(data),
+                    // Small enough for both transactions to fit in one block.
+                    gas: Some(1_000_000),
+                    ..TransactionRequest::default()
+                },
+            )
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+
+    coverage_reporter.lock().calls.clear();
+    mine_block(&provider);
+
+    let first_receipt = transaction_receipt(&provider, transaction_hashes[0])?;
+    let second_receipt = transaction_receipt(&provider, transaction_hashes[1])?;
+    assert_eq!(first_receipt.block_hash, second_receipt.block_hash);
+    assert_eq!(first_receipt.transaction_index, 0);
+    assert_eq!(second_receipt.transaction_index, 1);
+
+    let coverage_reporter = coverage_reporter.lock();
+    assert_eq!(
+        coverage_reporter.calls,
+        [
+            [bytes!(
+                "0x0000000000000000000000000000000000000000000000000000000000000001"
+            )]
+            .into_iter()
+            .collect::<HashSet<_>>(),
+            [
+                bytes!("0x0000000000000000000000000000000000000000000000000000000000000001"),
+                bytes!("0x0000000000000000000000000000000000000000000000000000000000000002")
+            ]
+            .into_iter()
+            .collect()
+        ]
+    );
 
     Ok(())
 }
