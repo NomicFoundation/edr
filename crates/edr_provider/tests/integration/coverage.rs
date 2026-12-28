@@ -1,21 +1,35 @@
 #![cfg(feature = "test-utils")]
 
-use std::{str::FromStr as _, sync::Arc};
+use std::{
+    str::FromStr as _,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+};
 
 use edr_chain_l1::{
     rpc::{call::L1CallRequest, receipt::L1RpcTransactionReceipt, TransactionRequest},
     L1ChainSpec,
 };
+use edr_chain_spec::ExecutableTransaction as _;
 use edr_gas_report::GasReport;
 use edr_primitives::{bytes, Address, Bytes, HashSet, B256};
 use edr_provider::{
-    test_utils::create_test_config, time::CurrentTime, MethodInvocation, NoopLogger, Provider,
-    ProviderRequest,
+    config::ProviderConfig, test_utils::create_test_config, MethodInvocation, Provider,
+    ProviderErrorForChainSpec, ProviderRequest,
 };
+use edr_rpc_eth::jsonrpc;
 use edr_signer::public_key_to_address;
-use edr_solidity::contract_decoder::ContractDecoder;
-use parking_lot::{Mutex, RwLock};
-use tokio::runtime;
+use parking_lot::Mutex;
+
+use crate::common::{
+    blob::{fake_raw_transaction, fake_transaction},
+    provider::new_provider_from_config,
+};
+
+/// JSON-RPC code of an internal error.
+const INTERNAL_ERROR: i16 = -32603;
 
 const INCREMENT_DEPLOYMENT_BYTECODE: &str =
     include_str!("../../../../data/deployment_bytecode/Increment.bin");
@@ -73,26 +87,22 @@ fn provider_with_deployed_test_contract(
         Ok(())
     }));
 
+    deploy_test_contract(config)
+}
+
+/// Creates a provider from `config` and deploys the test contract with its
+/// first owned account.
+fn deploy_test_contract(config: ProviderConfig<edr_chain_l1::Hardfork>) -> Fixture {
     let from = {
         let secret_key = config
             .owned_accounts
-            .first_mut()
+            .first()
             .expect("should have an account");
 
         public_key_to_address(secret_key.public_key())
     };
 
-    let logger = Box::new(NoopLogger::<L1ChainSpec>::default());
-    let subscriber = Box::new(|_event| {});
-    let provider = Provider::new(
-        runtime::Handle::current(),
-        logger,
-        subscriber,
-        config,
-        Arc::new(RwLock::<ContractDecoder>::default()),
-        CurrentTime,
-    )
-    .expect("Failed to construct provider");
+    let provider = new_provider_from_config(config).expect("Failed to construct provider");
 
     // Deploy test contract
     let transaction_hash = {
@@ -135,6 +145,37 @@ fn provider_with_deployed_test_contract(
         from,
         provider,
     }
+}
+
+/// Returns a provider with the test contract deployed, whose coverage callback
+/// fails from then on.
+fn provider_with_failing_coverage_callback() -> Fixture {
+    let fail = Arc::new(AtomicBool::new(false));
+
+    let mut config = create_test_config();
+    config.observability.on_collected_coverage_fn = Some(Box::new({
+        let fail = fail.clone();
+        move |_hits| {
+            if fail.load(Ordering::SeqCst) {
+                Err("coverage callback failed".into())
+            } else {
+                Ok(())
+            }
+        }
+    }));
+
+    let fixture = deploy_test_contract(config);
+    fail.store(true, Ordering::SeqCst);
+
+    fixture
+}
+
+/// Asserts that `result` failed with an internal error (`-32603`).
+fn assert_internal_error<T: std::fmt::Debug>(
+    result: Result<T, ProviderErrorForChainSpec<L1ChainSpec>>,
+) {
+    let error = result.expect_err("the failing coverage callback should fail the request");
+    assert_eq!(jsonrpc::Error::from(error).code, INTERNAL_ERROR);
 }
 
 /// Requirement: `observability.codeCoverage.reported-for-executed-transaction`
@@ -580,4 +621,97 @@ mod returndata {
 
         Ok(())
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failing_callback_fails_send_transaction_with_internal_error() -> anyhow::Result<()> {
+    let Fixture {
+        deployed_address,
+        from,
+        provider,
+    } = provider_with_failing_coverage_callback();
+
+    assert_internal_error(provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::SendTransaction(TransactionRequest {
+            from,
+            to: Some(deployed_address),
+            data: Some(INCREMENT_CALLDATA),
+            ..TransactionRequest::default()
+        }),
+    )));
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failing_callback_fails_mine_with_internal_error() -> anyhow::Result<()> {
+    let Fixture {
+        deployed_address,
+        from,
+        provider,
+    } = provider_with_failing_coverage_callback();
+
+    provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::EvmSetAutomine(false),
+    ))?;
+    for _ in 0..2 {
+        provider.handle_request(ProviderRequest::with_single(
+            MethodInvocation::SendTransaction(TransactionRequest {
+                from,
+                to: Some(deployed_address),
+                data: Some(INCREMENT_CALLDATA),
+                // Small enough for both transactions to fit in one block.
+                gas: Some(1_000_000),
+                ..TransactionRequest::default()
+            }),
+        ))?;
+    }
+
+    assert_internal_error(provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::EvmMine(None),
+    )));
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failing_callback_fails_call_with_internal_error() -> anyhow::Result<()> {
+    let Fixture {
+        deployed_address,
+        from,
+        provider,
+    } = provider_with_failing_coverage_callback();
+
+    assert_internal_error(provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::Call(
+            L1CallRequest {
+                from: Some(from),
+                to: Some(deployed_address),
+                data: Some(INCREMENT_CALLDATA),
+                ..L1CallRequest::default()
+            },
+            None,
+            None,
+        ),
+    )));
+
+    Ok(())
+}
+
+/// Blob transactions are mined on their own, not through the mempool.
+#[tokio::test(flavor = "multi_thread")]
+async fn failing_callback_fails_send_blob_transaction_with_internal_error() -> anyhow::Result<()> {
+    let mut config = create_test_config();
+    config.chain_id = fake_transaction()
+        .chain_id()
+        .expect("Blob transaction has chain ID");
+    config.observability.on_collected_coverage_fn =
+        Some(Box::new(|_hits| Err("coverage callback failed".into())));
+    let provider = new_provider_from_config(config)?;
+
+    assert_internal_error(provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::SendRawTransaction(fake_raw_transaction()),
+    )));
+
+    Ok(())
 }
