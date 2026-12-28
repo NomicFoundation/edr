@@ -27,30 +27,39 @@ pub use self::{
 pub struct DebugTraceRequest {
     /// Where the transaction sits in its block, if it was mined.
     pub context: Option<DebugTraceContext>,
+    /// Options of the Geth debug tracer to run.
     pub options: GethDebugTracingOptions,
 }
 
 /// Position of a traced transaction in its block.
 #[derive(Debug)]
 pub struct DebugTraceContext {
+    /// Hash of the block that contains the transaction.
     pub block_hash: B256,
+    /// Hash of the traced transaction.
     pub transaction_hash: B256,
+    /// Index of the transaction in its block.
     pub transaction_index: usize,
 }
 
 /// The result of an observed execution and what was observed.
 pub struct ObservedExecution<HaltReasonT> {
+    /// The execution's result, state changes and precompile addresses.
     pub execution: ExecutionResultAndStateWithMetadata<HaltReasonT>,
+    /// What was observed during the execution.
     pub observed: EvmObservedData,
 }
 
 /// An observed execution that was also traced by a Geth debug tracer.
 pub struct DebugTracedExecution<HaltReasonT> {
+    /// The trace produced by the Geth debug tracer.
     pub geth_trace: GethTrace,
+    /// The execution and what was observed during it.
     pub observed_execution: ObservedExecution<HaltReasonT>,
 }
 
 impl<HaltReasonT> ObservedExecution<HaltReasonT> {
+    /// Returns the execution's result.
     pub fn result(&self) -> &ExecutionResult<HaltReasonT> {
         &self.execution.result
     }
@@ -59,12 +68,17 @@ impl<HaltReasonT> ObservedExecution<HaltReasonT> {
 /// Error from the debug tracer.
 #[derive(Debug, thiserror::Error)]
 pub enum DebugTracerError {
+    /// The tracer config is invalid for the requested tracer.
     #[error("invalid tracer config")]
     InvalidTracerConfig,
+    /// The requested tracer isn't built in, and JavaScript tracers aren't
+    /// supported.
     #[error("JS Tracer is not enabled")]
     JsTracerNotEnabled,
+    /// The `muxTracer` config is invalid. Holds the error message.
     #[error("{0}")]
     MuxInspector(String),
+    /// The requested built-in tracer isn't supported.
     #[error("unsupported tracer")]
     UnsupportedTracer,
 }
@@ -72,8 +86,10 @@ pub enum DebugTracerError {
 /// Error from an observed execution.
 #[derive(Debug, thiserror::Error)]
 pub enum ObservedExecutionError<DatabaseErrorT, TransactionValidationErrorT> {
+    /// Error while collecting the observed data.
     #[error(transparent)]
     ObservedDataCollection(#[from] EvmObserverCollectionError),
+    /// Error while executing the transaction.
     #[error(transparent)]
     Transaction(TransactionError<DatabaseErrorT, TransactionValidationErrorT>),
 }
@@ -91,10 +107,13 @@ pub enum DebugTracedExecutionError<DatabaseErrorT, TransactionValidationErrorT> 
     /// Database error while building the debug trace.
     #[error(transparent)]
     Database(DatabaseErrorT),
+    /// Error while creating the debug tracer.
     #[error(transparent)]
     DebugTracer(#[from] DebugTracerError),
+    /// Error while collecting the observed data.
     #[error(transparent)]
     ObservedDataCollection(#[from] EvmObserverCollectionError),
+    /// Error while executing the transaction.
     #[error(transparent)]
     Transaction(TransactionError<DatabaseErrorT, TransactionValidationErrorT>),
 }
