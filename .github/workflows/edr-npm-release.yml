@@ -305,7 +305,7 @@ jobs:
           - "22"
           - "24"
           - "26"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -358,7 +358,7 @@ jobs:
           - "22"
           - "24"
           - "26"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -409,7 +409,7 @@ jobs:
           - "22"
           - "24"
           - "26"
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -465,7 +465,7 @@ jobs:
           - "22"
           - "24"
           - "26"
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -506,7 +506,7 @@ jobs:
 
   check_commit:
     name: Check commit
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     steps:
@@ -551,7 +551,7 @@ jobs:
 
   prepare:
     name: Prepare release bundle
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs:
@@ -625,7 +625,7 @@ jobs:
 
   review:
     name: Review release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     needs:
@@ -692,7 +692,7 @@ jobs:
   # but we re-check here to guarantee we never release with too-fresh dependencies.
   cooldown-check:
     name: Cargo cooldown check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: check_commit
     if: ${{ needs.check_commit.outputs.is_release == 'true' }}
     steps:
@@ -705,7 +705,7 @@ jobs:
 
   notify-deploy:
     name: Notify pre-deploy to Slack
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [check_commit, cooldown-check, prepare, review]
     if: ${{ needs.check_commit.outputs.is_release == 'true' }}
     steps:
@@ -738,7 +738,7 @@ jobs:
   publish:
     name: Publish
     environment: edr-release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       id-token: write # Needed for npm Trusted Publishing (OIDC)
     needs: [check_commit, notify-deploy, prepare, review]

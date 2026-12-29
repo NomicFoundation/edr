@@ -25,7 +25,7 @@ concurrency:
 jobs:
   solx-build-info-benchmark:
     name: Count instructions for solx build-info load
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       # Same value as the sibling Rust jobs (repo convention). Cargo's
