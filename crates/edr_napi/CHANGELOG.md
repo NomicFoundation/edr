@@ -1,5 +1,12 @@
 # @nomicfoundation/edr
 
+## 0.27.3
+
+### Patch Changes
+
+- 5ffc965: Fixed `eth_feeHistory` in fork mode returning values of the wrong blocks, and one base fee too many, when the requested range includes the fork block or earlier blocks.
+- 8fc1f83: Removed the built-in chain configuration of Lyra Chain (chain ID 957), which was dropped from the superchain registry.
+
 ## 0.27.2
 
 ### Patch Changes
