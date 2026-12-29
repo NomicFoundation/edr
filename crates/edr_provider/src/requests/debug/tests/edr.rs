@@ -124,6 +124,7 @@ fn call_tracer_returns_a_call_frame_with_nested_calls_and_no_struct_logs() -> an
     Ok(())
 }
 
+/// Requirement: `debug_traceCall.js-tracer-rejected`
 #[test]
 fn trace_call_rejects_unknown_tracer_as_js_tracer() -> anyhow::Result<()> {
     let mut fixture = TraceFixture::new(&[])?;
@@ -157,6 +158,70 @@ fn trace_transaction_rejects_unknown_tracer_as_js_tracer() -> anyhow::Result<()>
         .expect_err("an unknown tracer should be rejected");
 
     assert_js_tracer_rejected(error);
+
+    Ok(())
+}
+
+#[test]
+fn trace_call_rejects_unexpected_mux_tracer_config() -> anyhow::Result<()> {
+    let mut fixture = TraceFixture::new(&[])?;
+
+    // `4byteTracer` takes no config.
+    let error = fixture
+        .trace_call(
+            Some(RECIPIENT),
+            &[],
+            None,
+            Some(json!({
+                "tracer": "muxTracer",
+                "tracerConfig": { "4byteTracer": { "onlyTopCall": true } },
+            })),
+        )
+        .expect_err("an unexpected nested config should be rejected");
+
+    assert!(
+        matches!(
+            error,
+            ProviderError::DebugTrace(DebugTraceError::MuxInspector(_))
+        ),
+        "unexpected error: {error:?}"
+    );
+    let wire_error = jsonrpc::Error::from(error);
+    assert_eq!(wire_error.code, INVALID_PARAMS);
+    assert_eq!(
+        wire_error.message,
+        "unexpected config for tracer 'FourByteTracer'"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn trace_call_rejects_malformed_call_tracer_config() -> anyhow::Result<()> {
+    let mut fixture = TraceFixture::new(&[])?;
+
+    let error = fixture
+        .trace_call(
+            Some(RECIPIENT),
+            &[],
+            None,
+            Some(json!({
+                "tracer": "callTracer",
+                "tracerConfig": { "onlyTopCall": "yes" },
+            })),
+        )
+        .expect_err("a malformed tracer config should be rejected");
+
+    assert!(
+        matches!(
+            error,
+            ProviderError::DebugTrace(DebugTraceError::InvalidTracerConfig)
+        ),
+        "unexpected error: {error:?}"
+    );
+    let wire_error = jsonrpc::Error::from(error);
+    assert_eq!(wire_error.code, INVALID_PARAMS);
+    assert_eq!(wire_error.message, "invalid tracer config");
 
     Ok(())
 }

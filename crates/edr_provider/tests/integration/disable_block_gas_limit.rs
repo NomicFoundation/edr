@@ -181,3 +181,40 @@ async fn gas_limit_opcode_returns_parent_gas_limit_with_disabled_block_gas_limit
 
     Ok(())
 }
+
+/// A call whose gas limit exceeds the block gas limit.
+fn call_exceeding_block_gas_limit() -> anyhow::Result<L1CallRequest> {
+    Ok(L1CallRequest {
+        from: Some(secret_key_to_address(SECRET_KEYS[0])?),
+        to: Some(address!("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266")),
+        gas: Some(EXCEEDS_BLOCK_GAS_LIMIT),
+        ..L1CallRequest::default()
+    })
+}
+
+/// A call's gas limit may exceed the block gas limit.
+#[tokio::test(flavor = "multi_thread")]
+async fn call_exceeding_block_gas_limit_should_succeed() -> anyhow::Result<()> {
+    let provider = new_provider(true, NonZeroU64::new(BLOCK_GAS_LIMIT))?;
+
+    provider.handle_request(ProviderRequest::with_single(MethodInvocation::Call(
+        call_exceeding_block_gas_limit()?,
+        None,
+        None,
+    )))?;
+
+    Ok(())
+}
+
+/// Same as `call_exceeding_block_gas_limit_should_succeed`, for
+/// `debug_traceCall`.
+#[tokio::test(flavor = "multi_thread")]
+async fn debug_trace_call_exceeding_block_gas_limit_should_succeed() -> anyhow::Result<()> {
+    let provider = new_provider(true, NonZeroU64::new(BLOCK_GAS_LIMIT))?;
+
+    provider.handle_request(ProviderRequest::with_single(
+        MethodInvocation::DebugTraceCall(call_exceeding_block_gas_limit()?, None, None),
+    ))?;
+
+    Ok(())
+}

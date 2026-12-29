@@ -12,6 +12,9 @@ pub struct EvmConfig {
     ///
     /// Chain ID was introduced in EIP-155.
     pub chain_id: u64,
+    /// Whether to skip checking that the sender's balance covers the
+    /// transaction's value and gas.
+    pub disable_balance_check: bool,
     /// Whether to disable REVM's enforcement of the block gas limit.
     ///
     /// By default, it is set to `false`.
@@ -23,6 +26,8 @@ pub struct EvmConfig {
     ///
     /// By default, it is set to `false`.
     pub disable_eip3607: bool,
+    /// Whether to skip checking the transaction's nonce against the sender's.
+    pub disable_nonce_check: bool,
     /// Contract code size limit override.
     ///
     /// If None, the limit will be determined by the hardfork (EIP-170 or
@@ -44,8 +49,10 @@ impl EvmConfig {
     pub fn with_chain_id(chain_id: u64) -> Self {
         Self {
             chain_id,
+            disable_balance_check: false,
             disable_block_gas_limit: false,
             disable_eip3607: false,
+            disable_nonce_check: false,
             limit_contract_code_size: None,
             transaction_execution_gas_bound: None,
         }
@@ -59,8 +66,10 @@ impl EvmConfig {
     ) -> CfgEnv<HardforkT> {
         let mut cfg_env = CfgEnv::new_with_spec(hardfork);
         cfg_env.chain_id = self.chain_id;
+        cfg_env.disable_balance_check = self.disable_balance_check;
         cfg_env.disable_block_gas_limit = self.disable_block_gas_limit;
         cfg_env.disable_eip3607 = self.disable_eip3607;
+        cfg_env.disable_nonce_check = self.disable_nonce_check;
         cfg_env.limit_contract_code_size = self.limit_contract_code_size;
         cfg_env.tx_gas_limit_cap = self.transaction_execution_gas_bound;
 

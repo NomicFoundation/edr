@@ -29,6 +29,7 @@ impl<F> SyncCallOverride for F where
 
 dyn_clone::clone_trait_object!(SyncCallOverride);
 
+/// Inspector that replaces calls with the result of a call override.
 pub struct Mocker {
     call_override: Option<Arc<dyn SyncCallOverride>>,
 }

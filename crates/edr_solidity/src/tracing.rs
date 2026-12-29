@@ -109,29 +109,6 @@ impl SolidityTracingInspector {
         Ok(step_recorder.finish(arena))
     }
 
-    /// Takes the [`TracingInspector`]'s traces with the recorded steps and ABI
-    /// decodes them, replacing them with an empty arena.
-    pub fn take(
-        &mut self,
-        address_to_executed_code: &HashMap<Address, Bytes>,
-        precompile_addresses: &HashSet<Address>,
-    ) -> Result<RecordedTraceArena, serde_json::Error> {
-        let mut arena = std::mem::take(self.inspector.traces_mut());
-        let step_recorder = std::mem::take(&mut self.step_recorder);
-
-        // Reset the inspector
-        self.inspector.fuse();
-
-        let mut decoder = self.decoder.write();
-        decoder.populate_call_trace_arena(
-            &mut arena,
-            address_to_executed_code,
-            precompile_addresses,
-        )?;
-
-        Ok(step_recorder.finish(arena))
-    }
-
     /// Records the step about to execute in the call that the
     /// [`TracingInspector`] is tracing, with the stack and memory snapshots
     /// its configuration asks for.

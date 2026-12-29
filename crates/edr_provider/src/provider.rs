@@ -2,6 +2,7 @@ use std::{marker::PhantomData, sync::Arc};
 
 use crossbeam_channel::{bounded, unbounded, RecvError, Sender};
 use edr_chain_spec::{ProtocolHardforkChainSpec, TransactionValidation};
+use edr_observability::SyncCallOverride;
 use edr_solidity::contract_decoder::ContractDecoder;
 use edr_transaction::{IsEip155, IsEip4844, TransactionMut, TransactionType};
 use edr_utils_sync::CancellableThread;
@@ -14,7 +15,6 @@ use crate::{
     error::{CreationError, CreationErrorForChainSpec, ProviderError, ProviderErrorForChainSpec},
     event_loop::{self, Message, OnResponse},
     logger::SyncLogger,
-    mock::SyncCallOverride,
     requests::ProviderRequest,
     spec::{ProviderSpec, SyncProviderSpec},
     time::{CurrentTime, TimeSinceEpoch},
