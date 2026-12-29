@@ -11,7 +11,7 @@ use edr_solidity_tests::{
     inline_config::{ImportResolver, InlineConfigProfiles},
     inspectors::cheatcodes::CheatsConfigOptions,
     CollectStackTraces, SolidityTestRunnerConfig, SyncOnCollectedCoverageCallback,
-    TestFilterConfig, TestSourcePaths, MAX_TEST_TRANSACTION_GAS_LIMIT,
+    TestFilterConfig, TestSourcePaths,
 };
 use napi::{bindgen_prelude::Uint8Array, Either};
 /// Hardhat V3 build info where the compiler output is not part of the build
@@ -318,16 +318,9 @@ impl TestRunnerConfig {
         };
         evm_opts.transaction_execution_gas_bound = transaction_gas_bounds.execution_gas;
 
-        // The default gas limit is the most gas a transaction may carry on the
-        // hardfork, or the maximum when it imposes no bound. A configured block
-        // gas limit takes precedence through `EvmOpts::gas_limit()`.
-        evm_opts.env.gas_limit = transaction_gas_bounds
-            .total_transaction_gas
-            .unwrap_or(MAX_TEST_TRANSACTION_GAS_LIMIT);
-
-        if let Some(gas_limit) = gas_limit {
-            evm_opts.env.gas_limit = gas_limit;
-        }
+        // When unset, `EvmOpts::gas_limit()` derives the gas limit from the
+        // hardfork. A configured block gas limit takes precedence.
+        evm_opts.env.gas_limit = gas_limit;
 
         evm_opts.env.chain_id = chain_id;
 
@@ -423,7 +416,7 @@ impl TestRunnerConfig {
 
 #[cfg(test)]
 mod tests {
-    use edr_solidity_tests::inline_config::DEFAULT_PROFILE;
+    use edr_solidity_tests::{inline_config::DEFAULT_PROFILE, MAX_TEST_TRANSACTION_GAS_LIMIT};
 
     use super::*;
 
@@ -485,7 +478,7 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit,
+            solidity_config.evm_opts.gas_limit(),
             MAX_TEST_TRANSACTION_GAS_LIMIT,
             "EVM gas limit should not be set to the transaction gas cap when the transaction gas cap is disabled"
         );
@@ -505,7 +498,7 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit,
+            solidity_config.evm_opts.gas_limit(),
             TRANSACTION_GAS_CAP,
             "EVM gas limit should be set to the transaction gas cap when it is provided and not disabled"
         );
@@ -524,7 +517,7 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit,
+            solidity_config.evm_opts.gas_limit(),
             MAX_TEST_TRANSACTION_GAS_LIMIT,
             "EVM gas limit should use the default gas limit when the default transaction gas cap is requested"
         );
@@ -548,7 +541,8 @@ mod tests {
                 .expect("Osaka activates the EIP-7825 transaction gas cap");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit, expected_cap,
+            solidity_config.evm_opts.gas_limit(),
+            expected_cap,
             "On Osaka the default EIP-7825 transaction gas cap should lower the default gas limit"
         );
     }
@@ -568,7 +562,7 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit, TRANSACTION_GAS_CAP,
+            solidity_config.evm_opts.gas_limit(), TRANSACTION_GAS_CAP,
             "On Osaka a custom transaction gas cap bounds `tx.gas`, so it should lower the default gas limit"
         );
     }
@@ -587,7 +581,8 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit, MAX_TEST_TRANSACTION_GAS_LIMIT,
+            solidity_config.evm_opts.gas_limit(),
+            MAX_TEST_TRANSACTION_GAS_LIMIT,
             "On Osaka a disabled transaction gas cap leaves the default gas limit at the maximum"
         );
     }
@@ -609,7 +604,7 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit,
+            solidity_config.evm_opts.gas_limit(),
             edr_eip8037::TX_MAX_TOTAL_GAS_LIMIT,
             "On Amsterdam the default EIP-7825 cap bounds execution gas only; the default gas limit should be the total limit"
         );
@@ -630,7 +625,7 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit,
+            solidity_config.evm_opts.gas_limit(),
             edr_eip8037::TX_MAX_TOTAL_GAS_LIMIT,
             "On Amsterdam a custom transaction gas cap bounds execution gas only; the default gas limit should be the total limit"
         );
@@ -650,7 +645,7 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit,
+            solidity_config.evm_opts.gas_limit(),
             edr_eip8037::TX_MAX_TOTAL_GAS_LIMIT,
             "On Amsterdam `tx.gas` is bounded by the total limit regardless of the transaction gas cap option"
         );
@@ -736,9 +731,8 @@ mod tests {
             .expect("Failed to convert TestRunnerConfig to SolidityTestRunnerConfig");
 
         assert_eq!(
-            solidity_config.evm_opts.env.gas_limit,
-            edr_eip8037::TX_MAX_TOTAL_GAS_LIMIT,
-            "The default gas limit should be the hardfork's total gas limit"
+            solidity_config.evm_opts.env.gas_limit, None,
+            "The gas limit should stay unset, so that it derives from the hardfork"
         );
         assert_eq!(
             solidity_config.evm_opts.gas_limit(),
@@ -831,7 +825,7 @@ mod tests {
 
         assert_eq!(
             solidity_config.evm_opts.env.gas_limit,
-            CUSTOM_GAS_LIMIT,
+            Some(CUSTOM_GAS_LIMIT),
             "EVM gas limit should be set to the custom gas limit when it is provided, even if transaction and block gas limits are also provided"
         );
     }
@@ -856,7 +850,7 @@ mod tests {
 
         assert_eq!(
             solidity_config.evm_opts.env.gas_limit,
-            CUSTOM_GAS_LIMIT,
+            Some(CUSTOM_GAS_LIMIT),
             "EVM gas limit should be set to the custom gas limit when it is provided, even if transaction and block gas limits are also provided"
         );
     }
