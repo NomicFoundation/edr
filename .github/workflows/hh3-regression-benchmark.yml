@@ -49,7 +49,7 @@ on:
   # one is active on the PR head), `scenarios="<glob>[,<glob>...]"` and/or
   # `benchmarks="<glob>[,<glob>...]"` to select which projects/benchmarks run
   # (quote values containing spaces). Authorization + gating happens in `setup`.
-  issue_comment:
+  issue_comment: # zizmor: ignore[dangerous-triggers] `setup` authorizes the commenter, rejects fork PRs and pins the head SHA
     types: [created]
 
 concurrency:
@@ -148,6 +148,8 @@ jobs:
       - uses: socketdev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
         with:
           mode: firewall
+          # We call `sfw` explicitly; some installs must bypass it.
+          shims: "false"
 
       - uses: ./.github/actions/setup-node
         with:
