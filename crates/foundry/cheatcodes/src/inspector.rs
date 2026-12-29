@@ -937,7 +937,7 @@ impl<
             DatabaseT,
         >,
     ) -> Option<CallOutcome> {
-        let gas = Gas::new(call.gas_limit);
+        let gas = Gas::new_with_regular_gas_and_reservoir(call.gas_limit, call.reservoir);
         let curr_depth = ecx.journaled_state.depth();
 
         // At the root call to test function or script `run()`/`setUp()` functions, we
@@ -1945,7 +1945,7 @@ impl<
         >,
         mut input: &mut CreateInputs,
     ) -> Option<CreateOutcome> {
-        let gas = Gas::new(input.gas_limit());
+        let gas = Gas::new_with_regular_gas_and_reservoir(input.gas_limit(), input.reservoir());
         // Check if we should intercept this create
         if self.intercept_next_create_call {
             // Reset the flag
