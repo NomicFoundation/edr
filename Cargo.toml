@@ -321,7 +321,7 @@ alloy-primitives = { version = "1.5.2", default-features = false, features = [
 alloy-sol-types = "1.5.2"
 
 alloy-chains = "0.2.6"
-alloy-rlp = { version = "0.3.12", features = ["derive"] }
+alloy-rlp = { version = "0.3.14", features = ["derive"] }
 alloy-trie = "0.9.3"
 
 ## misc
