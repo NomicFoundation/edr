@@ -38,6 +38,7 @@ pub struct L1CallRequest {
     /// Blobs (EIP-4844)
     pub blobs: Option<Vec<Blob>>,
     /// Blob versioned hashes (EIP-4844)
+    #[serde(rename = "blobVersionedHashes")]
     pub blob_hashes: Option<Vec<B256>>,
     /// Authorization list (EIP-7702)
     pub authorization_list: Option<Vec<edr_eip7702::SignedAuthorization>>,
