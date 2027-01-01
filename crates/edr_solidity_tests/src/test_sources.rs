@@ -14,9 +14,9 @@
 //! Only the sources of the suites a run selects are parsed as roots, so an
 //! entry in `test_source_paths` that no selected suite uses is parsed only when
 //! a selected source imports it. Every problem is accumulated and returned
-//! together, whether an unreadable file, a solc version with no grammar, a
-//! source that does not parse, or an ill-formed directive, so one run reports
-//! them all rather than the first.
+//! together, whether an unreadable file, a source that does not parse, or an
+//! ill-formed directive, so one run reports them all rather than the first. A
+//! solc version with no grammar is skipped for the deprecation period.
 
 use std::{
     borrow::Cow,
@@ -68,9 +68,8 @@ pub(crate) struct TestSourceRoot {
     /// Absolute path to the file on disk, used to read and parse it.
     pub path: PathBuf,
     /// The grammar to parse the file with, mapped from the solc version it was
-    /// compiled with. A source whose version maps to no grammar is reported as
-    /// a problem instead of becoming a root, so parsing cannot fail on the
-    /// version.
+    /// compiled with. A source whose version maps to no grammar is skipped
+    /// instead of becoming a root, so parsing cannot fail on the version.
     pub version: LanguageVersion,
 }
 
